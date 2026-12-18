@@ -3,7 +3,7 @@ import calendar as _cal
 import plotly.graph_objects as go
 import streamlit as st
 
-from ui.theme import DARK
+from ui.theme import DARK, THEME
 
 
 def render(*, clean_df):
@@ -149,13 +149,13 @@ def render(*, clean_df):
     fig_mb.update_layout(
         **DARK,
         barmode="group",
-        title=dict(text="Month-by-Month Breakdown", font=dict(size=14, color="#c8d6e5")),
-        xaxis=dict(tickangle=-30, gridcolor="rgba(255,255,255,0.04)"),
-        yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+        title=dict(text="Month-by-Month Breakdown", font=dict(size=14, color=THEME["text"])),
+        xaxis=dict(tickangle=-30, gridcolor=THEME["grid_faint"]),
+        yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
         legend=dict(orientation="h", y=1.1, bgcolor="rgba(0,0,0,0)"),
         bargap=0.25, bargroupgap=0.05, height=400,
     )
-    st.plotly_chart(fig_mb, use_container_width=True)
+    st.plotly_chart(fig_mb, width="stretch")
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
@@ -185,13 +185,13 @@ def render(*, clean_df):
         fig_roll.update_layout(
             **DARK,
             title=dict(text="Is your spending trending up or down?",
-                       font=dict(size=13, color="#c8d6e5")),
-            xaxis=dict(tickangle=-30, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+                       font=dict(size=13, color=THEME["text"])),
+            xaxis=dict(tickangle=-30, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             legend=dict(orientation="h", y=1.1, bgcolor="rgba(0,0,0,0)"),
             height=370,
         )
-        st.plotly_chart(fig_roll, use_container_width=True)
+        st.plotly_chart(fig_roll, width="stretch")
 
     with col_m2:
         st.markdown(
@@ -213,19 +213,19 @@ def render(*, clean_df):
         ))
         fig_sr.add_hline(
             y=20,
-            line=dict(color="rgba(255,255,255,0.3)", dash="dash", width=1.5),
+            line=dict(color=THEME["line"], dash="dash", width=1.5),
             annotation_text="20% target",
-            annotation_font=dict(color="#8899aa", size=11),
+            annotation_font=dict(color=THEME["muted"], size=11),
         )
         fig_sr.update_layout(
             **DARK,
             title=dict(text="Savings rate after expenses and external transfers | Red includes deficits",
-                       font=dict(size=12, color="#c8d6e5")),
-            xaxis=dict(tickangle=-30, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(ticksuffix="%", gridcolor="rgba(255,255,255,0.06)", range=[min(monthly["SavingsRate"].min() * 1.1, 0), max(monthly["SavingsRate"].max() * 1.3, 30)]),
+                       font=dict(size=12, color=THEME["text"])),
+            xaxis=dict(tickangle=-30, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(ticksuffix="%", gridcolor=THEME["grid"], range=[min(monthly["SavingsRate"].min() * 1.1, 0), max(monthly["SavingsRate"].max() * 1.3, 30)]),
             showlegend=False, height=370,
         )
-        st.plotly_chart(fig_sr, use_container_width=True)
+        st.plotly_chart(fig_sr, width="stretch")
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
@@ -251,19 +251,19 @@ def render(*, clean_df):
             ),
         ))
         fig_mom.add_hline(
-            y=0, line=dict(color="rgba(255,255,255,0.2)", dash="dot", width=1),
+            y=0, line=dict(color=THEME["line"], dash="dot", width=1),
         )
         fig_mom.update_layout(
             **DARK,
             title=dict(
                 text="Green = spent less than previous month | Red = spent more",
-                font=dict(size=13, color="#c8d6e5"),
+                font=dict(size=13, color=THEME["text"]),
             ),
-            xaxis=dict(tickangle=-30, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+            xaxis=dict(tickangle=-30, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             height=360,
         )
-        st.plotly_chart(fig_mom, use_container_width=True)
+        st.plotly_chart(fig_mom, width="stretch")
     else:
         st.info("Import at least 2 months of statements to see month-over-month changes.")
 
@@ -300,4 +300,4 @@ def render(*, clean_df):
     display_monthly["Personal Savings Rate (%)"] = display_monthly["Personal Savings Rate (%)"].map(
         lambda v: f"{v:.1f}%"
     )
-    st.dataframe(display_monthly.set_index("Month"), use_container_width=True)
+    st.dataframe(display_monthly.set_index("Month"), width="stretch")

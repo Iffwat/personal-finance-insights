@@ -14,7 +14,6 @@ SOURCE_LABELS = {
 
 
 def render(*, clean_df):
-    st.subheader("Savings Goals")
     st.caption(
         "Track goals against your Future / Tabung deposits (worked out from "
         "your statements) or an amount you update yourself."

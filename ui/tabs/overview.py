@@ -4,14 +4,36 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from analysis.export import to_csv_bytes, to_excel_bytes
-from ui.theme import DARK, PAL
+from ui.colors import color_map
+from ui.theme import DARK
+
+TABLE_COLUMNS = ["Date", "Merchant", "Amount", "Category", "Type", "Description", "Balance"]
+
+
+def transactions_table(frame, height=None):
+    """Transactions with the short merchant name first and the full
+    description further right."""
+    columns = [c for c in TABLE_COLUMNS if c in frame.columns]
+    options = dict(
+        hide_index=True, width="stretch",
+        column_config={
+            "Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
+            "Amount": st.column_config.NumberColumn("Amount (RM)", format="%.2f"),
+            "Balance": st.column_config.NumberColumn("Balance (RM)", format="%.2f"),
+            "Description": st.column_config.TextColumn("Description", width="large"),
+        },
+    )
+    # Only cap the height for long lists; a short one stays compact.
+    if height and len(frame) > 8:
+        options["height"] = height
+    st.dataframe(frame[columns], **options)
 
 
 def render(*, df, summary):
     cat_summary = summary["cat_summary"]
     st.subheader("All Transactions")
-    st.dataframe(df.drop(columns=["tx_hash"], errors="ignore"), use_container_width=True)
-    ex1, ex2, _ = st.columns([1, 1, 4])
+    transactions_table(df)
+    ex1 = ex2 = st.container(horizontal=True)
     ex1.download_button(
         "Download CSV", to_csv_bytes(df), file_name="transactions.csv",
         mime="text/csv", help="Exports the transactions shown (filters applied).",
@@ -22,7 +44,9 @@ def render(*, df, summary):
         help="Transactions plus category and monthly summary sheets (filters applied).",
     )
 
-    col1, col2 = st.columns(2)
+    # Stacked rather than side by side: the category chart needs the width
+    # for its labels and bars.
+    col1, col2 = st.container(), st.container()
     with col1:
         st.subheader("Income vs Expenses")
         s = (
@@ -38,20 +62,33 @@ def render(*, df, summary):
             title="Total Income vs Expenses",
         )
         fig1.update_layout(**DARK)
-        st.plotly_chart(fig1, use_container_width=True)
+        st.plotly_chart(fig1, width="stretch")
 
     with col2:
         st.subheader("Expenses by Category")
+        selected = None
         if not cat_summary.empty:
-            fig2 = px.pie(
-                cat_summary, values="Amount", names="Category",
-                hole=0.45, color_discrete_sequence=PAL,
-                title="Spending Breakdown",
+            ordered = cat_summary.sort_values("Amount")
+            fig2 = px.bar(
+                ordered, x="Amount", y="Category", orientation="h", color="Category",
+                color_discrete_map=color_map(ordered["Category"]),
+                title="Click a bar to see its transactions",
             )
-            fig2.update_layout(**DARK)
-            st.plotly_chart(fig2, use_container_width=True)
+            fig2.update_layout(**DARK, showlegend=False, yaxis_title="",
+                               xaxis_title="RM", height=max(320, 28 * len(ordered) + 120))
+            event = st.plotly_chart(fig2, width="stretch", on_select="rerun",
+                                    selection_mode="points", key="overview_category_chart")
+            points = event.selection.points if event and event.selection else []
+            if points:
+                selected = points[0].get("y")
         else:
             st.info("No expense data to display.")
+    if selected:
+        st.markdown(f"#### {selected}")
+        spending = df[(df["Category"] == selected) & (df["Amount"] < 0)]
+        st.caption(f"{len(spending)} transaction(s), RM {-spending['Amount'].sum():,.2f}. "
+                   "Double-click the chart to clear.")
+        transactions_table(spending.sort_values("Date", ascending=False), height=320)
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
     st.subheader("80/20 Expense Pareto Chart")
@@ -62,7 +99,8 @@ def render(*, df, summary):
         from plotly.subplots import make_subplots
         fig_p = make_subplots(specs=[[{"secondary_y": True}]])
         fig_p.add_trace(
-            go.Bar(x=pareto_df["Category"], y=pareto_df["Amount"], name="Amount", marker_color="#775dd0"),
+            go.Bar(x=pareto_df["Category"], y=pareto_df["Amount"], name="Amount",
+                   marker_color=[color_map(pareto_df["Category"])[c] for c in pareto_df["Category"]]),
             secondary_y=False,
         )
         fig_p.add_trace(
@@ -73,4 +111,4 @@ def render(*, df, summary):
         fig_p.update_layout(**DARK, title="Categories driving 80% of costs", height=400)
         fig_p.update_yaxes(title_text="Amount (RM)", secondary_y=False)
         fig_p.update_yaxes(title_text="Cumulative %", range=[0, 105], secondary_y=True)
-        st.plotly_chart(fig_p, use_container_width=True)
+        st.plotly_chart(fig_p, width="stretch")

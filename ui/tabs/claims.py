@@ -22,7 +22,6 @@ def _label(row):
 
 
 def render(*, clean_df):
-    st.subheader("Work Claims")
     st.caption(
         "Mark expenses you paid for work, then link each reimbursement you receive "
         "to the claims it paid. Reimbursements are transactions of type "

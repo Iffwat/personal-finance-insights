@@ -15,7 +15,6 @@ def _flash(message):
 
 
 def render(*, clean_df):
-    st.subheader("Tax Relief (LHDN)")
     config, reliefs = load_reliefs()
     st.caption(
         "A checklist for e-Filing, not tax advice. Spending that may qualify is "
@@ -91,6 +90,13 @@ def _review(candidates, reliefs, year):
         rows = rows[rows["Status"].isin(["Confirmed", "Not claimable"])]
     if search:
         rows = rows[rows["Description"].str.contains(search, case=False, regex=False)]
+    if view == "Needs review" and not rows.empty and st.toggle(
+        "One at a time, with keyboard shortcuts", key="tax_quick",
+        help="Y confirms, N marks not claimable, S skips.",
+    ):
+        _quick_review(rows, names, ids_by_name)
+        _download(candidates, names, year)
+        return
     if rows.empty:
         st.caption("Nothing to show here.")
         _download(candidates, names, year)
@@ -165,6 +171,38 @@ def _review(candidates, reliefs, year):
         _flash(f"Confirmed {len(tags)} item(s).")
         st.rerun()
     _download(candidates, names, year)
+
+
+def _quick_review(rows, names, ids_by_name):
+    """Review suggestions one by one: Y confirm, N not claimable, S skip."""
+    skipped = st.session_state.setdefault("tax_skipped", [])
+    pending = rows[~rows["tx_hash"].isin(skipped)]
+    if pending.empty:
+        st.success(f"You've been through all {len(rows)} suggestion(s); {len(skipped)} skipped.")
+        if skipped and st.button("Show skipped ones again", key="tax_quick_reset"):
+            st.session_state["tax_skipped"] = []
+            st.rerun()
+        return
+    row = pending.iloc[0]
+    done = len(rows) - len(pending)
+    st.progress(done / len(rows), text=f"{done + 1} of {len(rows)}")
+    with st.container(border=True):
+        st.markdown(f"**RM {row['Spent']:,.2f}** · {row['Date']:%d %b %Y}")
+        st.markdown(row["Description"])
+        options = list(names.values())
+        relief_name = st.selectbox("Relief", options, index=options.index(names[row["Suggested"]]),
+                                   key=f"tax_quick_relief_{row['tx_hash']}")
+        receipt = st.checkbox("I kept the receipt", key=f"tax_quick_receipt_{row['tx_hash']}")
+        b1, b2, b3 = st.columns(3)
+        if b1.button("Confirm", type="primary", shortcut="Y", key="tax_quick_yes", width="stretch"):
+            save_tax_tags({row["tx_hash"]: (ids_by_name[relief_name], receipt)})
+            st.rerun()
+        if b2.button("Not claimable", shortcut="N", key="tax_quick_no", width="stretch"):
+            save_tax_tags({row["tx_hash"]: ("", False)})
+            st.rerun()
+        if b3.button("Skip", shortcut="S", key="tax_quick_skip", width="stretch"):
+            skipped.append(row["tx_hash"])
+            st.rerun()
 
 
 def _download(candidates, names, year):

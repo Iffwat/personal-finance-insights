@@ -8,7 +8,6 @@ from storage.database import add_custom_rule, delete_override, replace_custom_ru
 
 
 def render(*, clean_df, custom_rules, df):
-    st.subheader("Review & Edit Categories")
     st.caption(
         "Change a transaction's category or type and click Save. Your edits "
         "override the automatic rules and are kept even if you delete and "
@@ -28,7 +27,7 @@ def render(*, clean_df, custom_rules, df):
             review_df,
             key="review_editor",
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
             disabled=["Date", "Description", "Amount"],
             column_config={
                 "tx_hash": None,  # hidden
@@ -86,7 +85,7 @@ def render(*, clean_df, custom_rules, df):
             st.dataframe(
                 top[["Merchant", "Transactions", "Total", "Suggested", "Example"]],
                 hide_index=True,
-                use_container_width=True,
+                width="stretch",
                 column_config={
                     "Total": st.column_config.NumberColumn("Total (RM)", format="%.2f"),
                     "Suggested": st.column_config.TextColumn(
@@ -138,7 +137,8 @@ def render(*, clean_df, custom_rules, df):
                     + (f" {skipped} own-account transfer(s) also contain it and stay as they are."
                        if skipped else "")
                 )
-            if st.button("Add rule", type="primary", disabled=not keyword.strip()):
+            if st.button("Add rule", type="primary", disabled=not keyword.strip(),
+                         shortcut="Ctrl+Enter", help="Shortcut: Ctrl+Enter"):
                 add_custom_rule(
                     keyword.strip(), rule_cat,
                     None if rule_type == "(automatic)" else rule_type,
@@ -171,7 +171,7 @@ def render(*, clean_df, custom_rules, df):
         key="rules_editor",
         num_rows="dynamic",
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "Keyword": st.column_config.TextColumn("Keyword", required=True),
             "Category": st.column_config.SelectboxColumn(

@@ -19,8 +19,6 @@ def _report_pdf(data_version, year, month, _clean_df):
 
 
 def render(*, clean_df, data_version):
-    st.subheader("Insights")
-    st.caption("Based on your full history; the sidebar filters do not apply.")
 
     # ── Monthly PDF report ───────────────────────────────────────────────────
     months = sorted(clean_df["Date"].dropna().dt.to_period("M").unique(), reverse=True)
@@ -116,7 +114,7 @@ def render(*, clean_df, data_version):
         st.caption("None found.")
     else:
         st.dataframe(
-            unusual, hide_index=True, use_container_width=True,
+            unusual, hide_index=True, width="stretch",
             column_config={
                 "Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
                 "Amount": st.column_config.NumberColumn("Amount (RM)", format="%.2f"),
@@ -131,7 +129,7 @@ def render(*, clean_df, data_version):
         st.caption("None found.")
     else:
         st.dataframe(
-            fresh, hide_index=True, use_container_width=True,
+            fresh, hide_index=True, width="stretch",
             column_config={
                 "Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
                 "Amount": st.column_config.NumberColumn("Amount (RM)", format="%.2f"),

@@ -1,0 +1,13 @@
+# App look. Light and dark are both kept; pick one in the ⋮ menu.
+[theme]
+primaryColor = "#7c5cff"
+baseRadius = "large"
+chartCategoricalColors = ["#7c5cff", "#00b894", "#0984e3", "#f39c12", "#e84393", "#00cec9", "#e17055", "#6c5ce7"]
+
+[theme.light]
+backgroundColor = "#f6f7fc"
+secondaryBackgroundColor = "#eceefa"
+
+[theme.dark]
+backgroundColor = "#0e1120"
+secondaryBackgroundColor = "#181c33"

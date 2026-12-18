@@ -6,7 +6,6 @@ from ui.theme import DARK, PAL
 
 
 def render(*, cached_recurring, clean_df, data_version):
-    st.subheader("Recurring Payments & Subscriptions")
     st.caption(
         "Merchants you pay regularly (weekly to yearly) for a similar amount, "
         "detected from your full history; the sidebar filters do not apply. "
@@ -33,7 +32,7 @@ def render(*, cached_recurring, clean_df, data_version):
         st.dataframe(
             recurring,
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
             column_config={
                 "Typical Amount": st.column_config.NumberColumn("Typical (RM)", format="%.2f"),
                 "Last Amount": st.column_config.NumberColumn("Last (RM)", format="%.2f"),
@@ -51,4 +50,4 @@ def render(*, cached_recurring, clean_df, data_version):
         )
         fig_rec.update_layout(**DARK, height=max(260, 40 * len(recurring) + 100),
                               xaxis_title="RM per month", yaxis_title="")
-        st.plotly_chart(fig_rec, use_container_width=True)
+        st.plotly_chart(fig_rec, width="stretch")
