@@ -132,15 +132,19 @@ def process_transactions(df: pd.DataFrame, owner_names=(), custom_rules=()) -> p
             return 0.0
 
     clean["Amount"] = clean["Amount"].apply(parse_amount)
-    categories, types = [], []
-    for _, row in clean.iterrows():
-        category, override = categorize_transaction(
-            row.get("Description", ""), row["Amount"], owner_names, custom_rules
-        )
-        categories.append(category)
-        types.append(override or ("Income" if row["Amount"] >= 0 else "Expense"))
-    clean["Category"] = categories
-    clean["Type"] = types
+    # Rules depend only on the description, so categorize each distinct
+    # description once (statements repeat the same merchants many times).
+    descriptions = clean["Description"].fillna("").astype(str) if "Description" in clean else pd.Series("", index=clean.index)
+    owner_names = _normalize_owner_names(owner_names)
+    lookup = {
+        desc: categorize_transaction(desc, 0.0, owner_names, custom_rules)
+        for desc in descriptions.unique()
+    }
+    results = descriptions.map(lookup)
+    clean["Category"] = results.map(lambda r: r[0])
+    overrides = results.map(lambda r: r[1])
+    default_type = clean["Amount"].map(lambda a: "Income" if a >= 0 else "Expense")
+    clean["Type"] = overrides.where(overrides.notna(), default_type)
     return clean
 
 

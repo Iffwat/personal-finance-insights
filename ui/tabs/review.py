@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from analysis.merchants import uncategorized_merchants
+from analysis.merchants import suggest_categories, uncategorized_merchants
 from analysis.processor import TRANSACTION_TYPES, known_categories, matches_keyword
 from storage.database import add_custom_rule, delete_override, replace_custom_rules, save_override
 
@@ -78,14 +78,21 @@ def render(*, clean_df, custom_rules, df):
     if queue.empty:
         st.success("Nothing left in Other. Nice.")
     else:
+        top = queue.head(30).copy()
+        suggestions = suggest_categories(clean_df, top["Merchant"].tolist())
+        top["Suggested"] = top["Merchant"].map(lambda m: suggestions.get(m, ("",))[0])
         q1, q2 = st.columns([3, 2])
         with q1:
             st.dataframe(
-                queue.head(30),
+                top[["Merchant", "Transactions", "Total", "Suggested", "Example"]],
                 hide_index=True,
                 use_container_width=True,
                 column_config={
                     "Total": st.column_config.NumberColumn("Total (RM)", format="%.2f"),
+                    "Suggested": st.column_config.TextColumn(
+                        "Suggested",
+                        help="From merchants with the same brand you already categorised. Worked out on this computer only.",
+                    ),
                 },
             )
         with q2:
@@ -102,10 +109,15 @@ def render(*, clean_df, custom_rules, df):
                     "for a regular expression."
                 ),
             )
+            category_options = known_categories(clean_df["Category"].unique())
+            suggested = suggestions.get(pick)
             rule_cat = st.selectbox(
-                "Category", known_categories(clean_df["Category"].unique()),
-                key="rule_cat",
+                "Category", category_options,
+                index=category_options.index(suggested[0]) if suggested and suggested[0] in category_options else 0,
+                key=f"rule_cat_{pick}",
             )
+            if suggested:
+                st.caption(f"Suggested because **{suggested[1]}** is {suggested[0]}.")
             rule_type = st.selectbox(
                 "Type", ["(automatic)"] + TRANSACTION_TYPES, key="rule_type",
                 help="Automatic uses Income for money in and Expense for money out.",

@@ -6,10 +6,13 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 
 ## ✨ Features
 
-- **Automated PDF Parsing**: Extract transactions effortlessly from supported bank statements (currently supports **Maybank** and Generic formats) using `pdfplumber`.
+- **Statement import**: **Maybank** PDFs (auto-detected, including password-protected files), a generic PDF table reader, and **CSV / Excel / OFX / QFX** exports from banks and e-wallets. Duplicate rows across statements are skipped and running balances are reconciled on import.
+- **Categorization you control**: editable default rules (`analysis/default_rules.json`), your own rules, per-transaction overrides, and a queue of uncategorised merchants ranked by spend with suggestions from your own history.
+- **Insights**: recurring payments and price changes, unusual transactions and category spikes, a month-end forecast, cash runway, budgets with month-end projections, and savings goals linked to Future/Tabung.
+- **Exports**: CSV/Excel of transactions and a monthly **PDF report**.
 - **Interactive Dashboards**: Deep dive into your spending and income trends with rich, dynamic charts powered by **Plotly**.
 - **Financial KPIs**: Quickly understand your financial health at a glance with top-level key performance indicators (Total Income, Total Expenses, Net Savings, etc.).
-- **Local SQLite Storage**: Your data stays yours. Parsed transactions are securely stored locally in an SQLite database, allowing you to build historical trends across multiple statements without cloud privacy concerns.
+- **Local SQLite Storage**: Your data stays yours. Parsed transactions are stored locally in an SQLite database, allowing you to build historical trends across multiple statements without cloud privacy concerns. Backup, restore and delete-all are in the sidebar.
 - **Dark Mode UI**: Beautifully crafted dark-themed interface for an optimal and modern user experience.
 
 ## 🛠️ Tech Stack
@@ -18,6 +21,7 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 - **Data Manipulation:** [Pandas](https://pandas.pydata.org/), NumPy
 - **Visualization:** [Plotly Express & Graph Objects](https://plotly.com/python/)
 - **PDF Extraction:** [pdfplumber](https://github.com/jsvine/pdfplumber)
+- **Reports:** [fpdf2](https://py-pdf.github.io/fpdf2/), Excel via openpyxl
 - **Database:** SQLite3
 
 ## 🚀 Getting Started
@@ -25,7 +29,20 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 ### Prerequisites
 Make sure you have Python 3.8+ installed on your machine.
 
-### Installation
+### Quick start on Windows
+
+Double-click **`run.bat`**. The first run creates a private Python environment in `.venv` and installs the requirements (a few minutes); later runs start the app straight away at `http://localhost:8501`.
+
+### Docker
+
+```bash
+docker build -t finance-insights .
+docker run -p 8501:8501 -v "$(pwd)/data:/app/data" finance-insights
+```
+
+The database stays in your local `data/` folder, outside the image.
+
+### Manual installation
 
 1. **Clone the repository**
    ```bash
@@ -57,12 +74,14 @@ The application will open automatically in your default web browser (usually at 
 
 ## 📖 Usage
 
-1. **Import Statements**: Navigate to the sidebar, select **"Import New Statement"**, choose the corresponding bank format, and upload your PDF bank statements.
+1. **Import Statements**: In the sidebar, select **"Import New Statement"**, leave the format on **Auto-detect** (or pick one), and upload PDF, CSV, Excel or OFX statements. Enter your name(s) as printed on the statement under **Settings** so transfers between your own accounts are not counted as spending.
 2. **Review Data**: The app will extract your transactions and securely store them in the local database.
 3. **Analyze**: Switch to **"Load from History"** to explore interactive charts, track your spending categories, and gain actionable financial insights!
 
 ## 🔒 Privacy & Security
-This application runs entirely locally. Your bank statements and financial data are never transmitted over the internet or sent to external servers. Data is kept locally within the `storage/` and `data/` directories, which are specifically git-ignored to prevent accidental uploads.
+This application runs entirely locally. Your bank statements and financial data are never transmitted over the internet or sent to external servers; category suggestions are worked out from your own history on your computer. Data is kept in the git-ignored `data/` directory. Restore and delete-all first save a copy of your previous data to `data/backups/`. PDF passwords are only used to open the file during import and are never stored.
+
+The database file itself is not encrypted: anyone with access to your user account can read `data/finance.sqlite3`. Use your operating system's disk encryption (e.g. BitLocker) to protect it at rest.
 
 ## 🤝 Contributing
 Contributions, issues, and feature requests are welcome! Feel free to check the issues page.

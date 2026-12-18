@@ -66,11 +66,15 @@ def _connect():
         connection.close()
 
 
-def init_db():
-    """Create the local database schema when the application first starts."""
-    with _connect() as conn:
-        conn.executescript(
-            """
+# ── Schema migrations ────────────────────────────────────────────────────────
+# Each migration runs once, in order; PRAGMA user_version records the last one
+# applied. Migrations must be idempotent enough to run on databases created
+# before versioning existed (user_version 0 with some tables present).
+
+
+def _migration_1_base_schema(conn):
+    conn.executescript(
+        """
             CREATE TABLE IF NOT EXISTS statements (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 filename TEXT NOT NULL UNIQUE,
@@ -124,12 +128,8 @@ def init_db():
                 position INTEGER NOT NULL DEFAULT 0
             );
             """
-        )
-        _migrate(conn)
-
-
-def _migrate(conn):
-    """Bring databases created by older versions up to the current schema."""
+    )
+    # Databases from before tx_hash existed: add it and backfill.
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(transactions)")}
     if "tx_hash" not in columns:
         conn.execute("ALTER TABLE transactions ADD COLUMN tx_hash TEXT")
@@ -157,6 +157,53 @@ def _migrate(conn):
             "UPDATE transactions SET tx_hash = ? WHERE id = ?",
             [(h, r["id"]) for h, r in zip(hashes, rows)],
         )
+
+
+def _migration_2_savings_goals(conn):
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS savings_goals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            target_amount REAL NOT NULL,
+            target_date TEXT,
+            source TEXT NOT NULL DEFAULT 'manual',
+            manual_amount REAL NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+
+
+MIGRATIONS = [
+    _migration_1_base_schema,
+    _migration_2_savings_goals,
+]
+SCHEMA_VERSION = len(MIGRATIONS)
+_initialized_paths = set()
+
+
+def schema_version():
+    with _connect() as conn:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def init_db():
+    """Create or upgrade the local database schema (cheap after the first call)."""
+    key = str(DB_PATH)
+    if key in _initialized_paths and DB_PATH.exists():
+        return
+    with _connect() as conn:
+        current = conn.execute("PRAGMA user_version").fetchone()[0]
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"The database was created by a newer version of the app "
+                f"(schema {current}, this app supports {SCHEMA_VERSION})."
+            )
+        for version in range(current + 1, SCHEMA_VERSION + 1):
+            MIGRATIONS[version - 1](conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+    _initialized_paths.add(key)
 
 
 def statement_exists(filename):
@@ -527,3 +574,159 @@ def replace_custom_rules(rules):
             [(k, c, t, i) for i, (k, c, t) in enumerate(cleaned)],
         )
     return len(cleaned)
+
+
+# ── Backup, restore and delete-all ───────────────────────────────────────────
+BACKUP_DIR_NAME = "backups"
+USER_TABLES = [
+    "transactions", "statements", "budgets", "category_overrides",
+    "settings", "custom_rules", "savings_goals",
+]
+
+
+def backup_bytes():
+    """Return a consistent copy of the whole database as SQLite file bytes."""
+    import tempfile
+
+    init_db()
+    with tempfile.TemporaryDirectory() as tmp:
+        target_path = Path(tmp) / "backup.sqlite3"
+        source = sqlite3.connect(str(DB_PATH))
+        target = sqlite3.connect(str(target_path))
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+        return target_path.read_bytes()
+
+
+def _write_safety_backup(reason):
+    """Keep a copy of the current database before a destructive action."""
+    import datetime
+
+    if not DB_PATH.exists():
+        return None
+    folder = DATA_DIR / BACKUP_DIR_NAME
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = folder / f"before-{reason}-{stamp}.sqlite3"
+    path.write_bytes(backup_bytes())
+    return path
+
+
+def restore_backup(data):
+    """Replace the database with backup ``data`` (bytes of a SQLite file).
+
+    The file is validated first; the current database is saved to
+    data/backups/ before it is replaced. Returns the safety-backup path.
+    """
+    import tempfile
+
+    if not data or not bytes(data[:16]).startswith(b"SQLite format 3"):
+        raise ValueError("This is not a database backup from this app.")
+    with tempfile.TemporaryDirectory() as tmp:
+        candidate = Path(tmp) / "restore.sqlite3"
+        candidate.write_bytes(bytes(data))
+        conn = sqlite3.connect(str(candidate))
+        try:
+            ok = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        except sqlite3.DatabaseError as exc:
+            raise ValueError("The backup file is damaged or not a database.") from exc
+        finally:
+            conn.close()
+        if not ok:
+            raise ValueError("The backup file failed SQLite's integrity check.")
+        if not {"statements", "transactions"}.issubset(tables):
+            raise ValueError("This is not a database backup from this app.")
+        if version > SCHEMA_VERSION:
+            raise ValueError("This backup was made by a newer version of the app.")
+
+        safety = _write_safety_backup("restore")
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        restored = sqlite3.connect(str(candidate))
+        target = sqlite3.connect(str(DB_PATH))
+        try:
+            restored.backup(target)
+        finally:
+            target.close()
+            restored.close()
+    _initialized_paths.discard(str(DB_PATH))
+    init_db()  # upgrade an older backup to the current schema
+    return safety
+
+
+def delete_all_data():
+    """Erase every statement, transaction, rule, budget, goal and setting.
+
+    A safety copy is written to data/backups/ first. Returns its path.
+    """
+    init_db()
+    safety = _write_safety_backup("delete-all")
+    with _connect() as conn:
+        for table in USER_TABLES:
+            conn.execute(f"DELETE FROM {table}")
+    # VACUUM cannot run inside a transaction, and the file must be closed
+    # afterwards (on Windows an open handle keeps the file locked).
+    conn = sqlite3.connect(str(DB_PATH))
+    try:
+        conn.execute("VACUUM")
+    finally:
+        conn.close()
+    return safety
+
+
+# ── Savings goals ────────────────────────────────────────────────────────────
+GOAL_SOURCES = ("tabung", "manual")
+
+
+def load_goals():
+    init_db()
+    with _connect() as conn:
+        return pd.read_sql_query(
+            """
+            SELECT id, name, target_amount, target_date, source, manual_amount
+            FROM savings_goals ORDER BY id
+            """,
+            conn,
+        )
+
+
+def save_goal(name, target_amount, target_date=None, source="manual",
+              manual_amount=0.0, goal_id=None):
+    """Create a goal, or update it when ``goal_id`` is given. Returns its id."""
+    name = str(name or "").strip()
+    if not name:
+        raise ValueError("A goal needs a name.")
+    if float(target_amount) <= 0:
+        raise ValueError("The target amount must be more than zero.")
+    if source not in GOAL_SOURCES:
+        raise ValueError(f"Unknown goal source: {source}")
+    date_text = None if target_date is None or pd.isna(target_date) or target_date == "" else str(target_date)
+    init_db()
+    with _connect() as conn:
+        if goal_id is None:
+            cursor = conn.execute(
+                """
+                INSERT INTO savings_goals (name, target_amount, target_date, source, manual_amount)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (name, float(target_amount), date_text, source, float(manual_amount or 0)),
+            )
+            return int(cursor.lastrowid)
+        conn.execute(
+            """
+            UPDATE savings_goals SET name = ?, target_amount = ?, target_date = ?,
+                source = ?, manual_amount = ? WHERE id = ?
+            """,
+            (name, float(target_amount), date_text, source, float(manual_amount or 0), int(goal_id)),
+        )
+        return int(goal_id)
+
+
+def delete_goal(goal_id):
+    init_db()
+    with _connect() as conn:
+        conn.execute("DELETE FROM savings_goals WHERE id = ?", (int(goal_id),))

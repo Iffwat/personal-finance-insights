@@ -28,6 +28,8 @@ def seed():
     database.save_budget("Food & Dining", 40)
     database.set_owner_names(["Ahmad Bin Ali"])
     database.add_custom_rule("springhill", "Fuel")
+    database.save_goal("Emergency fund", 5000, "2027-06-01", "tabung")
+    database.save_goal("New phone", 3000, None, "manual", 500)
 
 
 class AppSmokeTests(unittest.TestCase):
@@ -58,7 +60,7 @@ class AppSmokeTests(unittest.TestCase):
         labels = [t.label for t in app.tabs]
         self.assertEqual(labels, [
             "Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends",
-            "Budgets & Targets", "Recurring", "Review & Edit",
+            "Budgets & Targets", "Recurring", "Insights", "Goals", "Review & Edit",
         ])
         # Spotify, ZUS, PS Springhill and the transfer to Jane Doe repeat
         # monthly; salary (income) and the Tabung transfer (internal) do not count.
@@ -66,6 +68,9 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(recurring.metric[0].value, "4")
         # Budget alert: Food & Dining (RM 15 vs RM 40 target) is fine, nothing over.
         self.assertFalse(any("Food & Dining" in e.value for e in app.tabs[4].error))
+        goals = app.tabs[7]
+        self.assertEqual(len(goals.get("progress")), 2)
+        self.assertTrue(any("Download PDF report" == b.label for b in app.tabs[6].get("download_button")))
 
     def test_search_box_accepts_regex_characters(self):
         seed()

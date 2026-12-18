@@ -1,0 +1,28 @@
+# Personal Finance Insights in a container.
+# Build:  docker build -t finance-insights .
+# Run:    docker run -p 8501:8501 -v "$(pwd)/data:/app/data" finance-insights
+# Your database lives in the mounted data/ folder, outside the image.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY app.py ./
+COPY analysis ./analysis
+COPY parsers ./parsers
+COPY storage ./storage
+COPY ui ./ui
+
+RUN useradd --create-home appuser && mkdir -p /app/data && chown appuser /app/data
+USER appuser
+VOLUME ["/app/data"]
+EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"
+CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
