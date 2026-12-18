@@ -1,33 +1,69 @@
+"""Rule-based transaction categorization.
+
+Default rules live in ``default_rules.json`` next to this module. User rules
+(created in the app's Rules editor and stored in SQLite) are checked first.
+"""
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
 import pandas as pd
-import numpy as np
+
+DEFAULT_RULES_PATH = Path(__file__).with_name("default_rules.json")
+
+
+def load_default_rules(path=DEFAULT_RULES_PATH):
+    """Load the ordered default rules as dicts with keywords/category/type/priority."""
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+    rules = []
+    for rule in data["rules"]:
+        rules.append({
+            "keywords": [str(k) for k in rule["keywords"]],
+            "category": rule["category"],
+            "type_override": rule.get("type"),
+            "priority": bool(rule.get("priority", False)),
+        })
+    return rules
+
 
 # Ordered rules: merchant-specific rules are evaluated before generic bank
 # transfers because QR merchant payments may also be labelled "IBK FUND TFR".
-RULES = [
-    {"keywords": ["wtdrw future", "wtdrw tabung"], "category": "Tabung Withdrawal", "type_override": "Internal Transfer"},
-    {"keywords": ["fund future", "tabung future"], "category": "Savings / Tabung", "type_override": "Internal Transfer"},
-    {"keywords": ["booster future"], "category": "Other Internal Transfer", "type_override": "Internal Transfer"},
-    {"keywords": ["amanah saham", "asnb transfer", "asb transfer"], "category": "Investment / ASB", "type_override": "Investment"},
-    {"keywords": ["salary", "gaji", "payroll", "emolumen", "allowance", "elaun", "bonus", "dividen", "dividend", "incentive"], "category": "Salary / Income", "type_override": "Income"},
-    {"keywords": ["claim"], "category": "Expense Reimbursement", "type_override": "Reimbursement"},
-    {"keywords": ["spotify", "apple.com/bill", "openai", "chatgpt", "netflix", "youtube", "disney", "hbo", "viu", "steam"], "category": "Subscriptions & Digital Services"},
-    {"keywords": ["petronas", "shell", "petron", "caltex", "setel fuel"], "category": "Fuel"},
-    {"keywords": ["plus-", "plus highway", "lebuhraya", "toll", "ldp", "kesas", "elite"], "category": "Toll & Parking"},
-    {"keywords": ["grab-", "grab car", "myrapid", "rapidkl", "lrt", "mrt", "ktm", "parking", "maxim", "indriver"], "category": "Transport"},
-    {"keywords": ["zus coffee", "foodpanda", "grabfood", "grab food", "mcdonald", "kfc", "pizza hut", "domino", "tealive", "starbucks", "restaurant", "restoran", "kedai makan", "mamak", "cafe", "coffee", "bakery", "ayam gepuk", "warong", "breakfast station", "food empire"], "category": "Food & Dining"},
-    {"keywords": ["mydin", "giant", "tesco", "aeon", "jaya grocer", "99 speedmart", "lotus", "cold storage", "econsave", "village grocer", "supermarket", "pasar raya"], "category": "Groceries"},
-    {"keywords": ["7-eleven", "7 eleven", "kk mart", "mynews", "99-mynews", "my news"], "category": "Convenience Stores"},
-    {"keywords": ["shopee", "lazada", "zalora", "amazon", "taobao", "h&m", "uniqlo", "parkson", "sogo", "padini", "mr diy"], "category": "Shopping"},
-    {"keywords": ["insurans", "insurance", "takaful", "great eastern", "allianz", "prudential", "aia ", "etiqa", "zurich"], "category": "Insurance / Takaful"},
-    {"keywords": ["tnb", "tenaga nasional", "syabas", "indah water", "unifi", "maxis", "celcom", "digi", "astro", "utility", "bill payment"], "category": "Utilities & Bills"},
-    {"keywords": ["barber", "salon"], "category": "Personal Care"},
-    {"keywords": ["duit keta", "axia"], "category": "Vehicle Commitment"},
-    {"keywords": ["duit berkat", "family"], "category": "Family Support"},
-    {"keywords": ["atm withdrawal", "cash withdrawal", "pengeluaran tunai", "cdm"], "category": "Cash Withdrawal"},
-    # Only generic/unidentified transfers reach this rule. Known merchant QR
-    # payments have already been classified above.
-    {"keywords": ["transfer to", "transfer from", "transfer drpd", "ibk fund tfr", "duitnow qr", "mae qr", "fund transfer"], "category": "Person-to-Person Transfer", "type_override": "External Transfer"},
-]
+RULES = load_default_rules()
+
+
+@lru_cache(maxsize=4096)
+def keyword_pattern(keyword):
+    """Compile a keyword to a case-insensitive regex.
+
+    Plain keywords match whole words: "shell" matches "SHELL KL" but not
+    "SHELLAC". The boundary is only enforced on a side that ends in a letter
+    or digit, so "grab-" still matches "GRAB-FOOD" and "plus-" matches
+    "PLUS-KAJANG". Keywords starting with "re:" are used as raw regexes.
+    """
+    keyword = str(keyword)
+    if keyword.startswith("re:"):
+        return re.compile(keyword[3:], re.IGNORECASE)
+    text = keyword.lower()
+    body = re.escape(text)
+    if text[:1].isalnum():
+        body = r"(?<![a-z0-9])" + body
+    if text[-1:].isalnum():
+        body = body + r"(?![a-z0-9])"
+    return re.compile(body, re.IGNORECASE)
+
+
+def matches_keyword(description, keyword):
+    try:
+        return keyword_pattern(keyword).search(description) is not None
+    except re.error:
+        return False
+
+
+def _rule_matches(rule, desc):
+    return any(matches_keyword(desc, kw) for kw in rule["keywords"])
+
 
 def _normalize_owner_names(owner_names):
     """Return lower-cased, non-empty owner name fragments."""
@@ -42,18 +78,24 @@ def _normalize_owner_names(owner_names):
     )
 
 
-def categorize_transaction(description: str, amount: float = 0.0, owner_names=()):
+def categorize_transaction(description: str, amount: float = 0.0, owner_names=(),
+                           custom_rules=(), rules=None):
     """Return (category, type override); internal transfers are not income/expense.
 
-    ``owner_names`` are the account holder's names as they appear on the
-    statement (configured in the app settings). Transfers whose counterparty is
-    one of these names are treated as movements between the user's own accounts.
+    Order: default rules marked priority (own Tabung/Booster accounts), then
+    the owner-name check, then the user's ``custom_rules``, then the remaining
+    default rules. Movements between the user's own accounts are settled
+    first so a broad custom keyword (e.g. a branch name that also appears in
+    transfer memos) cannot turn them into spending. ``owner_names`` are the
+    account holder's names as printed on the statement.
     """
     desc = str(description or "").lower().strip()
-    # Match named own-account destinations (Future/Tabung and Booster) first.
-    for rule in RULES[:3]:
-        if any(keyword in desc for keyword in rule["keywords"]):
+    rules = RULES if rules is None else rules
+
+    for rule in rules:
+        if rule.get("priority") and _rule_matches(rule, desc):
             return rule["category"], rule.get("type_override")
+
     # Rows where the counterparty is the account holder's own name and the
     # memo is a wallet/budget label are account allocations, not spend.
     names = _normalize_owner_names(owner_names)
@@ -65,12 +107,17 @@ def categorize_transaction(description: str, amount: float = 0.0, owner_names=()
         if "game" in desc:
             return "Entertainment Allocation", "Internal Transfer"
         return "Other Internal Transfer", "Internal Transfer"
-    for rule in RULES[3:]:
-        if any(keyword in desc for keyword in rule["keywords"]):
+
+    for rule in custom_rules:
+        if _rule_matches(rule, desc):
+            return rule["category"], rule.get("type_override") or None
+
+    for rule in rules:
+        if not rule.get("priority") and _rule_matches(rule, desc):
             return rule["category"], rule.get("type_override")
     return "Other", None
 
-def process_transactions(df: pd.DataFrame, owner_names=()) -> pd.DataFrame:
+def process_transactions(df: pd.DataFrame, owner_names=(), custom_rules=()) -> pd.DataFrame:
     clean = df.copy()
 
     def parse_amount(value):
@@ -88,7 +135,7 @@ def process_transactions(df: pd.DataFrame, owner_names=()) -> pd.DataFrame:
     categories, types = [], []
     for _, row in clean.iterrows():
         category, override = categorize_transaction(
-            row.get("Description", ""), row["Amount"], owner_names
+            row.get("Description", ""), row["Amount"], owner_names, custom_rules
         )
         categories.append(category)
         types.append(override or ("Income" if row["Amount"] >= 0 else "Expense"))

@@ -1,7 +1,6 @@
 import re
 
 import pandas as pd
-import pdfplumber
 
 from parsers.base import BaseParser
 
@@ -79,15 +78,15 @@ def parse_lines(lines):
 
 
 class MaybankParser(BaseParser):
-    def __init__(self, pdf_path):
-        super().__init__(pdf_path)
+    def __init__(self, pdf_path, password=None):
+        super().__init__(pdf_path, password)
         self._result = None
 
     def _parse(self):
         # Read the PDF once; later calls reuse the cached result.
         if self._result is None:
             lines = []
-            with pdfplumber.open(self.pdf_path) as pdf:
+            with self.open() as pdf:
                 for page in pdf.pages:
                     text = page.extract_text()
                     if text:

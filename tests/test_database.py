@@ -148,6 +148,29 @@ class DatabaseTests(unittest.TestCase):
         database.set_owner_names(["  AHMAD BIN ALI ", "", "A. ALI"])
         self.assertEqual(database.get_owner_names(), ["AHMAD BIN ALI", "A. ALI"])
 
+    def test_custom_rules_order_and_replace(self):
+        database.add_custom_rule("springhill", "Fuel")
+        database.add_custom_rule("kiplepay", "Investment / ASB", "Investment")
+        rules = database.load_custom_rules()
+        # Newest rule is checked first.
+        self.assertEqual([r["keywords"][0] for r in rules], ["kiplepay", "springhill"])
+        self.assertEqual(rules[0]["type_override"], "Investment")
+        self.assertIsNone(rules[1]["type_override"])
+
+        kept = database.replace_custom_rules([
+            ("springhill", "Fuel", None),
+            ("", "Shopping", None),          # dropped: no keyword
+            ("tiny shop", None, None),       # dropped: no category
+            ("umobile", "Utilities & Bills", float("nan")),
+        ])
+        self.assertEqual(kept, 2)
+        self.assertEqual(
+            [(r["keywords"][0], r["category"], r["type_override"]) for r in database.load_custom_rules()],
+            [("springhill", "Fuel", None), ("umobile", "Utilities & Bills", None)],
+        )
+        with self.assertRaises(ValueError):
+            database.add_custom_rule("  ", "Fuel")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,16 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# Pyflakes (undefined/unused names) plus syntax/runtime errors. Style rules
+# are intentionally not enforced yet to avoid reformatting the whole codebase.
+select = ["F", "E9"]
+
+[tool.coverage.run]
+source = ["analysis", "parsers", "storage", "ui"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true
