@@ -32,7 +32,8 @@ env/
 .env
 
 # Streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 
 # IDEs and OS files
 .vscode/

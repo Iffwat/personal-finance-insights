@@ -4,7 +4,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from ui.theme import DARK, PAL
+from ui.colors import color_map
+from ui.theme import DARK, PAL, THEME
 
 
 def render(*, summary):
@@ -84,10 +85,10 @@ def render(*, summary):
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     st.markdown('<div class="section-header">Future / Tabung Reconciliation</div>', unsafe_allow_html=True)
-    tabung_a, tabung_b, tabung_c = st.columns(3)
+    tabung_a, tabung_b = st.columns(2)
     tabung_a.metric("Deposited into Tabung", f"RM {total_savings_in:,.2f}")
     tabung_b.metric("Withdrawn from Tabung", f"RM {total_savings_out:,.2f}")
-    tabung_c.metric(
+    st.metric(
         "Net Tabung Movement",
         f"RM {net_tabung_movement:,.2f}",
         help="Positive means more money was moved into Tabung than withdrawn. This is an internal movement, not an expense or income."
@@ -96,8 +97,9 @@ def render(*, summary):
     if not tabung_df.empty:
         st.dataframe(
             tabung_df[["Date", "Description", "Amount", "Category"]].sort_values("Date"),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
+            column_config={"Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY")},
         )
     if not other_internal_df.empty:
         with st.expander("Other own-account allocations (Toll, Insurance, Booster, etc.)"):
@@ -105,8 +107,9 @@ def render(*, summary):
             st.metric("Net moved to other own-account allocations", f"RM {net_other_internal_movement:,.2f}")
             st.dataframe(
                 other_internal_df[["Date", "Description", "Amount", "Category"]].sort_values("Date"),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
+                column_config={"Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY")},
             )
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
@@ -161,7 +164,7 @@ def render(*, summary):
             node_colors.append(color)
             srcs.append(1); tgts.append(len(nodes) - 1)
             vals.append(float(amount))
-            lcolors.append("rgba(255,255,255,0.25)")
+            lcolors.append(THEME["line"])
 
     add_outflow("Transfers to Other People", total_external_transfer_out, "#e17055")
     add_outflow("Investments / ASB", total_investments, "#00cec9")
@@ -174,7 +177,7 @@ def render(*, summary):
         arrangement="snap",
         node=dict(
             pad=18, thickness=22,
-            line=dict(color="rgba(255,255,255,0.08)", width=0.5),
+            line=dict(color=THEME["line_faint"], width=0.5),
             label=nodes, color=node_colors,
             hovertemplate="<b>%{label}</b><br>RM %{value:,.2f}<extra></extra>",
         ),
@@ -189,10 +192,10 @@ def render(*, summary):
     fig_s.update_layout(
         **DARK,
         title=dict(text="Income, spending and movement between your own accounts",
-                   font=dict(size=16, color="#c8d6e5")),
+                   font=dict(size=16, color=THEME["text"])),
         height=520,
     )
-    st.plotly_chart(fig_s, use_container_width=True)
+    st.plotly_chart(fig_s, width="stretch")
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
     # Waterfall + Treemap
@@ -230,7 +233,7 @@ def render(*, summary):
         fig_wf = go.Figure(go.Waterfall(
             orientation="v", measure=wf_m, x=wf_x, y=wf_y,
             texttemplate="RM %{y:,.0f}", textposition="outside",
-            connector=dict(line=dict(color="rgba(255,255,255,0.15)", width=1, dash="dot")),
+            connector=dict(line=dict(color=THEME["line"], width=1, dash="dot")),
             increasing=dict(marker=dict(color="#00e396")),
             decreasing=dict(marker=dict(color="#ff4560")),
             totals=dict(marker=dict(color="#00b4d8")),
@@ -238,11 +241,11 @@ def render(*, summary):
         fig_wf.update_layout(
             **DARK,
             title=dict(text="From Income to Net Savings",
-                       font=dict(size=14, color="#c8d6e5")),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+                       font=dict(size=14, color=THEME["text"])),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             xaxis=dict(tickangle=-30), height=400,
         )
-        st.plotly_chart(fig_wf, use_container_width=True)
+        st.plotly_chart(fig_wf, width="stretch")
 
     with col_b:
         st.markdown(
@@ -252,8 +255,7 @@ def render(*, summary):
         if not cat_summary.empty:
             fig_tree = px.treemap(
                 cat_summary, path=["Category"], values="Amount",
-                color="Amount",
-                color_continuous_scale=["#1e2130", "#775dd0", "#ff4560"],
+                color="Category", color_discrete_map=color_map(cat_summary["Category"]),
                 title="Spending Breakdown by Category",
             )
             fig_tree.update_traces(
@@ -264,10 +266,10 @@ def render(*, summary):
                 ),
             )
             fig_tree.update_layout(
-                **DARK, coloraxis_showscale=False, height=400,
-                title=dict(font=dict(size=14, color="#c8d6e5")),
+                **DARK, height=400,
+                title=dict(font=dict(size=14, color=THEME["text"])),
             )
-            st.plotly_chart(fig_tree, use_container_width=True)
+            st.plotly_chart(fig_tree, width="stretch")
         else:
             st.info("No expense data to display.")
 
@@ -299,11 +301,11 @@ def render(*, summary):
             fig_bar.update_layout(
                 **DARK,
                 title=dict(text="Spending by Category (Low to High)",
-                           font=dict(size=14, color="#c8d6e5")),
-                xaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+                           font=dict(size=14, color=THEME["text"])),
+                xaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
                 yaxis=dict(automargin=True), height=380,
             )
-            st.plotly_chart(fig_bar, use_container_width=True)
+            st.plotly_chart(fig_bar, width="stretch")
 
     with col_d:
         st.markdown(
@@ -317,12 +319,12 @@ def render(*, summary):
         fig_g = go.Figure(go.Indicator(
             mode="gauge+number+delta",
             value=max(0.0, savings_rate),
-            number=dict(suffix="%", font=dict(size=36, color="#c8d6e5")),
+            number=dict(suffix="%", font=dict(size=36, color=THEME["text"])),
             delta=dict(reference=20, increasing=dict(color="#00e396"),
                        decreasing=dict(color="#ff4560"), suffix="%"),
             gauge=dict(
-                axis=dict(range=[0, 60], tickcolor="#8899aa",
-                          tickwidth=1, tickfont=dict(color="#8899aa")),
+                axis=dict(range=[0, 60], tickcolor=THEME["muted"],
+                          tickwidth=1, tickfont=dict(color=THEME["muted"])),
                 bar=dict(color=gc, thickness=0.3),
                 bgcolor="rgba(0,0,0,0)", borderwidth=0,
                 steps=[
@@ -330,14 +332,14 @@ def render(*, summary):
                     dict(range=[5,  20], color="rgba(254,176,25,0.15)"),
                     dict(range=[20, 60], color="rgba(0,227,150,0.15)"),
                 ],
-                threshold=dict(line=dict(color="#ffffff", width=2),
+                threshold=dict(line=dict(color=THEME["strong"], width=2),
                                thickness=0.8, value=20),
             ),
             title=dict(text="Savings Rate (Target 20%)",
-                       font=dict(size=15, color="#c8d6e5")),
+                       font=dict(size=15, color=THEME["text"])),
         ))
         fig_g.update_layout(**DARK, height=380)
-        st.plotly_chart(fig_g, use_container_width=True)
+        st.plotly_chart(fig_g, width="stretch")
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
@@ -370,18 +372,18 @@ def render(*, summary):
         )
         fig_p.add_hline(
             y=80, secondary_y=True,
-            line=dict(color="rgba(255,255,255,0.25)", dash="dash", width=1),
+            line=dict(color=THEME["line"], dash="dash", width=1),
         )
         fig_p.update_layout(
             **DARK,
             title=dict(text="Pareto Chart — Top Spending Categories (80/20 Rule)",
-                       font=dict(size=14, color="#c8d6e5")),
+                       font=dict(size=14, color=THEME["text"])),
             yaxis=dict(title="Amount (RM)", tickprefix="RM ",
-                       gridcolor="rgba(255,255,255,0.06)"),
+                       gridcolor=THEME["grid"]),
             yaxis2=dict(title="Cumulative %", ticksuffix="%", range=[0, 110]),
             legend=dict(orientation="h", y=1.12, bgcolor="rgba(0,0,0,0)"),
             height=400, bargap=0.3,
         )
-        st.plotly_chart(fig_p, use_container_width=True)
+        st.plotly_chart(fig_p, width="stretch")
     else:
         st.info("No expense data available for Pareto analysis.")

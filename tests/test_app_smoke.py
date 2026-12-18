@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import pandas as pd
+from streamlit.navigation import page as _nav_page
 from streamlit.testing.v1 import AppTest
 
 from analysis.processor import process_transactions
@@ -43,6 +44,17 @@ def seed():
     database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
+PAGES = ["home", "overview", "cash-flow", "weekly", "monthly", "budgets", "goals",
+         "insights", "recurring", "tax", "claims", "review", "import", "manage"]
+
+
+def goto(app, url_path):
+    """Open one of the app's pages (st.navigation hashes function pages by URL path)."""
+    app._page_hash = _nav_page.calc_hash(url_path)
+    app.run()
+    return app
+
+
 class AppSmokeTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -58,52 +70,93 @@ class AppSmokeTests(unittest.TestCase):
     def run_app(self):
         app = AppTest.from_file(APP, default_timeout=60)
         app.run()
-        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        self.assert_ok(app)
         return app
 
-    def test_empty_database_shows_getting_started(self):
-        app = self.run_app()
-        self.assertTrue(any("No saved data found" in i.value for i in app.info))
+    def assert_ok(self, app):
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
 
-    def test_all_tabs_render_with_data(self):
+    def test_empty_database_points_to_import(self):
+        app = self.run_app()
+        self.assertTrue(any("No statements yet" in i.value for i in app.info))
+        for page in PAGES:
+            goto(app, page)
+            self.assert_ok(app)
+
+    def test_every_page_renders_with_data(self):
         seed()
         app = self.run_app()
-        labels = [t.label for t in app.tabs]
-        self.assertEqual(labels, [
-            "Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends",
-            "Budgets & Targets", "Recurring", "Insights", "Goals", "Tax Relief", "Claims",
-            "Review & Edit",
-        ])
+        for page in PAGES:
+            goto(app, page)
+            self.assert_ok(app)
+
+    def test_page_contents(self):
+        seed()
+        app = self.run_app()
+        # Home: claims owed and tax status from the seeded data.
+        home_text = " ".join(m.value for m in app.markdown)
+        self.assertIn("RM 62.40 owed to you", home_text)
+        self.assertIn("RM 600.00 confirmed", home_text)
         # Spotify, ZUS, PS Springhill and the transfer to Jane Doe repeat
         # monthly; salary (income) and the Tabung transfer (internal) do not count.
-        recurring = app.tabs[5]
-        self.assertEqual(recurring.metric[0].value, "4")
-        # Budget alert: Food & Dining (RM 15 vs RM 40 target) is fine, nothing over.
-        self.assertFalse(any("Food & Dining" in e.value for e in app.tabs[4].error))
-        goals = app.tabs[7]
-        self.assertEqual(len(goals.get("progress")), 2)
-        self.assertTrue(any("Download PDF report" == b.label for b in app.tabs[6].get("download_button")))
-        tax = app.tabs[8]
+        self.assertEqual(goto(app, "recurring").metric[0].value, "4")
+        self.assertFalse(any("Food & Dining" in e.value for e in goto(app, "budgets").error))
+        self.assertEqual(len(goto(app, "goals").get("progress")), 2)
+        self.assertTrue(any(b.label == "Download PDF report" for b in goto(app, "insights").get("download_button")))
+        tax = goto(app, "tax")
         self.assertEqual(tax.metric[0].value, "RM 600.00")
         self.assertEqual(tax.metric[1].value, "1")  # Coursera, waiting for review
-        claims = app.tabs[9]
-        self.assertEqual(claims.metric[0].value, "RM 62.40")
+        self.assertEqual(goto(app, "claims").metric[0].value, "RM 62.40")
 
     def test_link_reimbursement_to_claims(self):
         seed()
-        app = self.run_app()
-        link = next(b for b in app.tabs[9].button if b.label == "Link these claims")
-        link.click().run()
-        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
-        self.assertEqual(app.tabs[9].metric[0].value, "RM 0.00")
-        self.assertEqual(app.tabs[9].metric[2].value, "RM 62.40")
+        app = goto(self.run_app(), "claims")
+        next(b for b in app.button if b.label == "Link these claims").click().run()
+        self.assert_ok(app)
+        self.assertEqual(app.metric[0].value, "RM 0.00")
+        self.assertEqual(app.metric[2].value, "RM 62.40")
 
     def test_search_box_accepts_regex_characters(self):
         seed()
-        app = self.run_app()
-        search = next(t for t in app.sidebar.text_input if t.label == "Search Description")
+        app = goto(self.run_app(), "overview")
+        search = next(t for t in app.sidebar.text_input if t.label == "Search description")
         search.input("(").run()
-        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        self.assert_ok(app)
+
+    def test_filters_only_on_filtered_pages_and_kept_across_pages(self):
+        seed()
+        app = goto(self.run_app(), "overview")
+        months = next(m for m in app.sidebar.multiselect if m.label == "Month")
+        months.set_value([1]).run()
+        self.assertTrue(any("Showing" in m.value for m in app.markdown))
+        goto(app, "tax")
+        self.assertFalse(any(m.label == "Month" for m in app.sidebar.multiselect))
+        self.assertTrue(any("filters don't apply" in m.value for m in app.markdown))
+        goto(app, "weekly")
+        months = next(m for m in app.sidebar.multiselect if m.label == "Month")
+        self.assertEqual(months.value, [1])
+        next(b for b in app.sidebar.button if b.label == "Reset filters").click().run()
+        months = next(m for m in app.sidebar.multiselect if m.label == "Month")
+        self.assertEqual(months.value, [1, 2, 3, 4, 5])
+
+    def test_tax_quick_review_with_keyboard_buttons(self):
+        seed()
+        app = goto(self.run_app(), "tax")
+        app.toggle(key="tax_quick").set_value(True).run()
+        self.assert_ok(app)
+        self.assertEqual(app.button(key="tax_quick_yes").proto.shortcut.upper(), "Y")
+        app.button(key="tax_quick_yes").click().run()
+        self.assert_ok(app)
+        self.assertEqual(app.metric[0].value, "RM 720.00")  # Decathlon 600 + Coursera 120
+        self.assertEqual(app.metric[1].value, "0")
+
+    def test_malay_labels(self):
+        seed()
+        app = self.run_app()
+        app.sidebar.selectbox(key="lang_select").set_value("ms").run()
+        self.assert_ok(app)
+        self.assertTrue(any("hero-title\">Utama<" in m.value for m in app.markdown))
+        self.assertEqual(database.get_setting("language"), "ms")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from analysis.budgets import STATUS_AT_RISK, STATUS_OVER, month_status, months_in_period, period_comparison
-from ui.theme import DARK
+from ui.theme import DARK, THEME
 
 
 def render(*, clean_df, df, summary):
@@ -87,8 +87,8 @@ def render(*, clean_df, df, summary):
             fig_b = go.Figure()
             fig_b.add_trace(go.Bar(
                 x=bdf["Category"], y=bdf["Target"], name="Target",
-                marker_color="rgba(255,255,255,0.1)",
-                marker_line_color="rgba(255,255,255,0.3)",
+                marker_color=THEME["fill_faint"],
+                marker_line_color=THEME["line"],
                 marker_line_width=2
             ))
             colors = [
@@ -104,9 +104,9 @@ def render(*, clean_df, df, summary):
                 title="Budget vs Actual Spending",
                 yaxis_title="Amount (RM)"
             )
-            st.plotly_chart(fig_b, use_container_width=True)
+            st.plotly_chart(fig_b, width="stretch")
             st.dataframe(
-                bdf, hide_index=True, use_container_width=True,
+                bdf, hide_index=True, width="stretch",
                 column_config={
                     "Target": st.column_config.NumberColumn("Target (RM)", format="%.2f"),
                     "Actual": st.column_config.NumberColumn("Actual (RM)", format="%.2f"),

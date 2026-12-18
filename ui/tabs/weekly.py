@@ -3,7 +3,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from ui.theme import DARK, PAL
+from ui.colors import color_map
+from ui.theme import DARK, PAL, THEME
 
 
 def render(*, df, has_dates):
@@ -137,14 +138,14 @@ def render(*, df, has_dates):
     fig_wb.update_layout(
         **DARK,
         barmode="group",
-        title=dict(text="Weekly Breakdown", font=dict(size=14, color="#c8d6e5")),
-        xaxis=dict(tickangle=-20, gridcolor="rgba(255,255,255,0.04)"),
-        yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+        title=dict(text="Weekly Breakdown", font=dict(size=14, color=THEME["text"])),
+        xaxis=dict(tickangle=-20, gridcolor=THEME["grid_faint"]),
+        yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
         legend=dict(orientation="h", y=1.1, bgcolor="rgba(0,0,0,0)"),
         bargap=0.25, bargroupgap=0.05,
         height=380,
     )
-    st.plotly_chart(fig_wb, use_container_width=True)
+    st.plotly_chart(fig_wb, width="stretch")
 
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
 
@@ -182,21 +183,21 @@ def render(*, df, has_dates):
             ),
             text=[f"RM {v:,.0f}" for v in weekly["Net"]],
             textposition="top center",
-            textfont=dict(size=9, color="#c8d6e5"),
+            textfont=dict(size=9, color=THEME["text"]),
             hovertemplate="<b>%{x}</b><br>Net: RM %{y:,.2f}<extra></extra>",
         ))
         fig_net.add_hline(
-            y=0, line=dict(color="rgba(255,255,255,0.2)", dash="dot", width=1),
+            y=0, line=dict(color=THEME["line"], dash="dot", width=1),
         )
         fig_net.update_layout(
             **DARK,
             title=dict(text="Surplus (green) / Deficit (red)",
-                       font=dict(size=14, color="#c8d6e5")),
-            xaxis=dict(tickangle=-20, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+                       font=dict(size=14, color=THEME["text"])),
+            xaxis=dict(tickangle=-20, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             showlegend=False, height=380,
         )
-        st.plotly_chart(fig_net, use_container_width=True)
+        st.plotly_chart(fig_net, width="stretch")
 
     with col_w2:
         st.markdown(
@@ -236,18 +237,18 @@ def render(*, df, has_dates):
                 ),
                 colorbar=dict(
                     tickprefix="RM ",
-                    tickfont=dict(color="#8899aa"),
+                    tickfont=dict(color=THEME["muted"]),
                     outlinewidth=0,
                 ),
             ))
             fig_heat.update_layout(
                 **DARK,
                 title=dict(text="Spending by Day (darker = more spending)",
-                           font=dict(size=13, color="#c8d6e5")),
+                           font=dict(size=13, color=THEME["text"])),
                 xaxis=dict(tickangle=-25, tickfont=dict(size=9)),
                 height=380,
             )
-            st.plotly_chart(fig_heat, use_container_width=True)
+            st.plotly_chart(fig_heat, width="stretch")
         else:
             st.info("No expense data to build heatmap.")
 
@@ -286,14 +287,14 @@ def render(*, df, has_dates):
         fig_area.update_layout(
             **DARK,
             title=dict(text="How Each Category Evolves Week by Week",
-                       font=dict(size=14, color="#c8d6e5")),
-            xaxis=dict(tickangle=-20, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+                       font=dict(size=14, color=THEME["text"])),
+            xaxis=dict(tickangle=-20, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             legend=dict(orientation="h", y=-0.25, bgcolor="rgba(0,0,0,0)",
                         font=dict(size=11)),
             height=420,
         )
-        st.plotly_chart(fig_area, use_container_width=True)
+        st.plotly_chart(fig_area, width="stretch")
     else:
         st.info("No expense data to display.")
 
@@ -326,19 +327,19 @@ def render(*, df, has_dates):
             ),
         ))
         fig_wow.add_hline(
-            y=0, line=dict(color="rgba(255,255,255,0.2)", dash="dot", width=1),
+            y=0, line=dict(color=THEME["line"], dash="dot", width=1),
         )
         fig_wow.update_layout(
             **DARK,
             title=dict(
                 text="Green = spent less than previous week | Red = spent more",
-                font=dict(size=13, color="#c8d6e5"),
+                font=dict(size=13, color=THEME["text"]),
             ),
-            xaxis=dict(tickangle=-20, gridcolor="rgba(255,255,255,0.04)"),
-            yaxis=dict(tickprefix="RM ", gridcolor="rgba(255,255,255,0.06)"),
+            xaxis=dict(tickangle=-20, gridcolor=THEME["grid_faint"]),
+            yaxis=dict(tickprefix="RM ", gridcolor=THEME["grid"]),
             height=360,
         )
-        st.plotly_chart(fig_wow, use_container_width=True)
+        st.plotly_chart(fig_wow, width="stretch")
     else:
         st.info("Need at least 2 weeks of data to show week-over-week changes.")
 
@@ -375,7 +376,7 @@ def render(*, df, has_dates):
             st.dataframe(
                 week_detail[["Date","Description","Amount","Type","Category"]]
                 .sort_values("Date"),
-                use_container_width=True, height=300,
+                width="stretch", height=300,
             )
         with col_det2:
             wd_exp = week_detail[week_detail["Type"] == "Expense"].copy()
@@ -383,11 +384,11 @@ def render(*, df, has_dates):
             wd_cat = wd_exp.groupby("Category")["Amount"].sum().reset_index()
             if not wd_cat.empty:
                 fig_dw = px.pie(
-                    wd_cat, values="Amount", names="Category",
-                    hole=0.5, color_discrete_sequence=PAL,
+                    wd_cat, values="Amount", names="Category", color="Category",
+                    hole=0.5, color_discrete_map=color_map(wd_cat["Category"]),
                     title="This Week's Spending",
                 )
                 fig_dw.update_layout(**DARK, height=300)
-                st.plotly_chart(fig_dw, use_container_width=True)
+                st.plotly_chart(fig_dw, width="stretch")
             else:
                 st.info("No expense history available for the selected range.")

@@ -26,6 +26,37 @@ _CHANNEL_SUFFIX = re.compile(
 )
 
 
+# When a transaction's description runs over a page break, the PDF reader
+# glues the page footer and the next page's header (bank address, the account
+# holder's name and address, column titles) into the middle of it. The real
+# description continues after the column titles. That block is cut out; on
+# the last page there is no next header, so everything from the footer on is
+# dropped.
+_FOOTER_START = re.compile(
+    r"(?:perhatian|perhation)\s*/\s*note|beginning balance|ending balance|total debit|"
+    r"total credit|protected by pidm|please notify us of any change",
+    re.IGNORECASE,
+)
+_HEADER_END = re.compile(
+    r"entry\s+date\s+transaction\s+description\s+transaction\s+amount\s+statement\s+balance",
+    re.IGNORECASE,
+)
+
+
+def clean_description(description):
+    """Remove page footer/header text a PDF reader inserted into a description."""
+    text = str(description or "")
+    out = text
+    while (start := _FOOTER_START.search(out)) is not None:
+        end = _HEADER_END.search(out, start.end())
+        if end is None:
+            out = out[:start.start()]
+            break
+        out = out[:start.start()] + " " + out[end.end():]
+    out = re.sub(r"\s+", " ", out).strip()
+    return out if out else text.strip()
+
+
 def _clean_segment(segment):
     text = _REFERENCE.sub(" ", segment)
     text = _CHANNEL_SUFFIX.sub(" ", text)
