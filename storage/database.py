@@ -175,9 +175,31 @@ def _migration_2_savings_goals(conn):
     )
 
 
+def _migration_3_tax_and_claims(conn):
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS tax_tags (
+            tx_hash TEXT PRIMARY KEY,
+            relief_id TEXT NOT NULL DEFAULT '',
+            receipt INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS claims (
+            tx_hash TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT 'open',
+            paid_by TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_claims_paid_by ON claims(paid_by);
+        """
+    )
+
+
 MIGRATIONS = [
     _migration_1_base_schema,
     _migration_2_savings_goals,
+    _migration_3_tax_and_claims,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 _initialized_paths = set()
@@ -580,7 +602,7 @@ def replace_custom_rules(rules):
 BACKUP_DIR_NAME = "backups"
 USER_TABLES = [
     "transactions", "statements", "budgets", "category_overrides",
-    "settings", "custom_rules", "savings_goals",
+    "settings", "custom_rules", "savings_goals", "tax_tags", "claims",
 ]
 
 
@@ -730,3 +752,87 @@ def delete_goal(goal_id):
     init_db()
     with _connect() as conn:
         conn.execute("DELETE FROM savings_goals WHERE id = ?", (int(goal_id),))
+
+
+# ── Tax relief tags ──────────────────────────────────────────────────────────
+# relief_id '' means "reviewed: not claimable", so a suggestion is not shown
+# again. Keyed by transaction fingerprint, like category overrides.
+
+
+def load_tax_tags():
+    """Return {tx_hash: (relief_id, receipt_kept)}."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute("SELECT tx_hash, relief_id, receipt FROM tax_tags").fetchall()
+    return {row["tx_hash"]: (row["relief_id"], bool(row["receipt"])) for row in rows}
+
+
+def save_tax_tags(tags):
+    """Insert or update tags given as {tx_hash: (relief_id, receipt_kept)}."""
+    init_db()
+    with _connect() as conn:
+        conn.executemany(
+            """
+            INSERT INTO tax_tags (tx_hash, relief_id, receipt, updated_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(tx_hash) DO UPDATE SET
+                relief_id = excluded.relief_id,
+                receipt = excluded.receipt,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            [(str(h), relief or "", int(bool(receipt))) for h, (relief, receipt) in tags.items()],
+        )
+
+
+def delete_tax_tags(tx_hashes):
+    init_db()
+    with _connect() as conn:
+        conn.executemany("DELETE FROM tax_tags WHERE tx_hash = ?", [(str(h),) for h in tx_hashes])
+
+
+# ── Work expense claims ──────────────────────────────────────────────────────
+CLAIM_STATUSES = ("open", "rejected")
+
+
+def load_claims():
+    """Return claims as a DataFrame: tx_hash, status, paid_by, note."""
+    init_db()
+    with _connect() as conn:
+        return pd.read_sql_query(
+            "SELECT tx_hash, status, paid_by, note FROM claims ORDER BY created_at", conn
+        )
+
+
+def set_claimed(tx_hashes, claimed):
+    """Mark expenses as claimable from an employer, or unmark them."""
+    init_db()
+    rows = [(str(h),) for h in tx_hashes]
+    with _connect() as conn:
+        if claimed:
+            conn.executemany("INSERT OR IGNORE INTO claims (tx_hash) VALUES (?)", rows)
+        else:
+            conn.executemany("DELETE FROM claims WHERE tx_hash = ?", rows)
+
+
+def set_claim_status(tx_hash, status):
+    if status not in CLAIM_STATUSES:
+        raise ValueError(f"Unknown claim status: {status}")
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE claims SET status = ? WHERE tx_hash = ?", (status, str(tx_hash)))
+
+
+def link_claims(claim_hashes, payment_hash):
+    """Record that a reimbursement payment paid these claims (None unlinks)."""
+    init_db()
+    with _connect() as conn:
+        conn.executemany(
+            "UPDATE claims SET paid_by = ? WHERE tx_hash = ?",
+            [(None if payment_hash is None else str(payment_hash), str(h)) for h in claim_hashes],
+        )
+
+
+def unlink_payment(payment_hash):
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE claims SET paid_by = NULL WHERE paid_by = ?", (str(payment_hash),))
