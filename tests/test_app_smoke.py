@@ -30,6 +30,17 @@ def seed():
     database.add_custom_rule("springhill", "Fuel")
     database.save_goal("Emergency fund", 5000, "2027-06-01", "tabung")
     database.save_goal("New phone", 3000, None, "manual", 500)
+    extra = process_transactions(pd.DataFrame([
+        {"Date": "02/05/26", "Description": "SALE DEBIT COURSERA.ORG US", "Amount": -120.0},
+        {"Date": "03/05/26", "Description": "SALE DEBIT DECATHLON * PJ", "Amount": -600.0},
+        {"Date": "04/05/26", "Description": "SALE DEBIT SHELL * KL", "Amount": -50.0},
+        {"Date": "05/05/26", "Description": "PLUS TOLL LANE", "Amount": -12.4},
+        {"Date": "20/05/26", "Description": "ACME SDN BHD CLAIM 15052026", "Amount": 62.4},
+    ]))
+    database.save_transactions(extra, "stmt5.pdf::2026-05", 5, 2026)
+    hashes = dict(zip(database.load_transactions()["Description"], database.load_transactions()["tx_hash"]))
+    database.save_tax_tags({hashes["SALE DEBIT DECATHLON * PJ"]: ("sports", True)})
+    database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
 class AppSmokeTests(unittest.TestCase):
@@ -60,7 +71,8 @@ class AppSmokeTests(unittest.TestCase):
         labels = [t.label for t in app.tabs]
         self.assertEqual(labels, [
             "Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends",
-            "Budgets & Targets", "Recurring", "Insights", "Goals", "Review & Edit",
+            "Budgets & Targets", "Recurring", "Insights", "Goals", "Tax Relief", "Claims",
+            "Review & Edit",
         ])
         # Spotify, ZUS, PS Springhill and the transfer to Jane Doe repeat
         # monthly; salary (income) and the Tabung transfer (internal) do not count.
@@ -71,6 +83,20 @@ class AppSmokeTests(unittest.TestCase):
         goals = app.tabs[7]
         self.assertEqual(len(goals.get("progress")), 2)
         self.assertTrue(any("Download PDF report" == b.label for b in app.tabs[6].get("download_button")))
+        tax = app.tabs[8]
+        self.assertEqual(tax.metric[0].value, "RM 600.00")
+        self.assertEqual(tax.metric[1].value, "1")  # Coursera, waiting for review
+        claims = app.tabs[9]
+        self.assertEqual(claims.metric[0].value, "RM 62.40")
+
+    def test_link_reimbursement_to_claims(self):
+        seed()
+        app = self.run_app()
+        link = next(b for b in app.tabs[9].button if b.label == "Link these claims")
+        link.click().run()
+        self.assertEqual(len(app.exception), 0, [e.value for e in app.exception])
+        self.assertEqual(app.tabs[9].metric[0].value, "RM 0.00")
+        self.assertEqual(app.tabs[9].metric[2].value, "RM 62.40")
 
     def test_search_box_accepts_regex_characters(self):
         seed()

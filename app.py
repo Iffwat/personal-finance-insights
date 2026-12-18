@@ -28,7 +28,8 @@ from storage.database import (
     backup_bytes, restore_backup, delete_all_data,
 )
 from ui.tabs import (
-    budgets, cash_flow, goals, insights, monthly, overview, recurring, review, weekly,
+    budgets, cash_flow, claims, goals, insights, monthly, overview, recurring, review, tax,
+    weekly,
 )
 from ui.theme import apply_theme, render_header
 
@@ -411,9 +412,10 @@ if filtered < total_rows:
 summary = compute_summary(df)
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3, tab4, tab5, tab7, tab8, tab9, tab6 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab7, tab8, tab9, tab10, tab11, tab6 = st.tabs([
     "Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends",
-    "Budgets & Targets", "Recurring", "Insights", "Goals", "Review & Edit",
+    "Budgets & Targets", "Recurring", "Insights", "Goals", "Tax Relief", "Claims",
+    "Review & Edit",
 ])
 
 
@@ -448,3 +450,9 @@ with tab8:
 
 with tab9:
     goals.render(clean_df=clean_df)
+
+with tab10:
+    tax.render(clean_df=clean_df)
+
+with tab11:
+    claims.render(clean_df=clean_df)

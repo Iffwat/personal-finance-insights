@@ -1,0 +1,99 @@
+{
+  "assessment_year": 2026,
+  "source_note": "Limits for YA 2026 as published in December 2026. Check the current list on the LHDN (hasil.gov.my) website before filing; edit this file if a limit changes.",
+  "reliefs": [
+    {
+      "id": "lifestyle",
+      "name": "Lifestyle: books, devices, internet, skills courses",
+      "limit": 2500,
+      "keywords": ["popular book", "popular bookstore", "mph", "kinokuniya", "bookxcess", "big bad wolf",
+                   "unifi", "time internet", "timedotcom", "maxis fibre", "pp internet", "broadband",
+                   "coursera", "udemy", "edx", "linkedin learning", "skillshare"],
+      "note": "Books and magazines, a computer, smartphone or tablet (not for business), internet subscriptions in your name, and skills or self-development course fees."
+    },
+    {
+      "id": "sports",
+      "name": "Lifestyle (sports): equipment, gym, facilities, competitions",
+      "limit": 1000,
+      "keywords": ["decathlon", "gym", "fitness", "jomrun", "futsal", "badminton", "sports", "sport"],
+      "note": "Sports equipment, facility rental, competition entry fees, gym membership and sports training."
+    },
+    {
+      "id": "medical_self",
+      "name": "Medical: self, spouse or child",
+      "limit": 10000,
+      "keywords": ["hospital", "klinik", "clinic", "dental", "pergigian", "medical centre", "specialist"],
+      "note": "Serious diseases, fertility treatment, vaccinations and dental (RM1,000 each within the limit), full medical check-ups, mental health. Routine GP visits for minor illness usually do not qualify."
+    },
+    {
+      "id": "medical_parents",
+      "name": "Medical and care: parents or grandparents",
+      "limit": 8000,
+      "keywords": [],
+      "note": "Medical treatment, special needs and carer costs for parents or grandparents. Tag these yourself."
+    },
+    {
+      "id": "education_self",
+      "name": "Education fees (self)",
+      "limit": 7000,
+      "keywords": ["universiti", "university", "kolej", "college", "yuran pengajian"],
+      "note": "Recognised tertiary courses (law, accounting, technical, vocational, any master's or doctorate) and approved upskilling courses."
+    },
+    {
+      "id": "sspn",
+      "name": "SSPN net savings",
+      "limit": 8000,
+      "keywords": ["sspn", "ptptn"],
+      "note": "Net deposits for the year (deposits less withdrawals)."
+    },
+    {
+      "id": "prs",
+      "name": "Private Retirement Scheme (PRS)",
+      "limit": 3000,
+      "keywords": ["prs", "private retirement"],
+      "note": "Contributions to an approved PRS or deferred annuity."
+    },
+    {
+      "id": "medical_insurance",
+      "name": "Education and medical insurance",
+      "limit": 4000,
+      "keywords": ["takaful", "prudential", "great eastern", "aia", "allianz", "etiqa", "zurich", "tokio marine", "sun life", "manulife", "fwd"],
+      "note": "Medical card and education policy premiums. Insurer payments are suggested here; move life policies to Life insurance."
+    },
+    {
+      "id": "life_insurance",
+      "name": "Life insurance / family takaful",
+      "limit": 3000,
+      "keywords": [],
+      "note": "Life policy premiums. Shares a RM7,000 limit with EPF contributions, which come from your payslip, not your statement."
+    },
+    {
+      "id": "ev_charging",
+      "name": "EV charging and home composting",
+      "limit": 2500,
+      "keywords": ["chargev", "jomcharge", "gentari", "ev charging", "shell recharge", "dc handal"],
+      "note": "Electric vehicle charging (installation, rental, purchase or subscription) and home composting machines."
+    },
+    {
+      "id": "childcare",
+      "name": "Childcare and kindergarten fees",
+      "limit": 3000,
+      "keywords": ["taska", "tadika", "kindergarten", "childcare", "nursery"],
+      "note": "Registered childcare centres and kindergartens, for a child aged 6 or under."
+    },
+    {
+      "id": "breastfeeding",
+      "name": "Breastfeeding equipment",
+      "limit": 1000,
+      "keywords": [],
+      "note": "Once every two years, for a child aged 2 or under."
+    },
+    {
+      "id": "disability_equipment",
+      "name": "Supporting equipment for disability",
+      "limit": 6000,
+      "keywords": [],
+      "note": "For yourself, spouse, child or parent with a disability."
+    }
+  ]
+}
