@@ -10,10 +10,15 @@ import datetime as _dt
 import calendar as _cal
 
 from parsers.generic_bank import GenericBankParser
-from analysis.processor import process_transactions
+from analysis.processor import (
+    process_transactions, apply_overrides, known_categories, TRANSACTION_TYPES,
+)
+from analysis.reconcile import reconcile_balances
 from storage.database import (
     init_db, statement_exists, save_transactions,
     load_transactions, list_statements, delete_statement, get_db_stats,
+    find_duplicate_statements, load_overrides, save_override, delete_override,
+    get_owner_names, set_owner_names,
 )
 
 # Initialise SQLite DB (creates tables on first run)
@@ -141,9 +146,42 @@ with st.sidebar:
 
     st.markdown("---")
 
+    # Settings: account-holder names used to detect own-account transfers
+    owner_names = get_owner_names()
+    with st.expander("Settings", expanded=not owner_names):
+        names_text = st.text_area(
+            "Your name(s) as shown on statements",
+            value="\n".join(owner_names),
+            help=(
+                "One per line, e.g. the truncated name your bank prints on "
+                "transfers between your own accounts. Matching transfers are "
+                "treated as internal, not income or spending."
+            ),
+            placeholder="e.g. AHMAD BIN ALI",
+        )
+        if st.button("Save settings"):
+            set_owner_names(names_text.splitlines())
+            st.rerun()
+        if not owner_names:
+            st.caption("Not set yet: transfers to your own accounts may be counted as spending.")
+
     # Statement Manager
     with st.expander("Statement Manager", expanded=False):
         stmts = list_statements()
+        dupes = find_duplicate_statements()
+        if not dupes.empty:
+            st.warning(
+                "Some statements share transactions with another statement "
+                "(usually the same PDF imported under two months). These rows "
+                "are counted twice. Delete the wrong copy:"
+            )
+            for _, drow in dupes.iterrows():
+                st.markdown(
+                    f"- **{_cal.month_abbr[int(drow['month'])]} {int(drow['year'])}** "
+                    f"`{str(drow['filename']).split('::')[0]}`: "
+                    f"{int(drow['duplicate_rows'])}/{int(drow['total_rows'])} rows also in "
+                    f"`{drow['also_in']}`"
+                )
         if stmts.empty:
             st.info("No statements imported yet.")
         else:
@@ -191,13 +229,46 @@ if mode == "Import New Statement" and uploaded_files:
             transactions_df = parser.extract_transactions()
             balance         = parser.extract_ending_balance()
             if transactions_df is not None and not transactions_df.empty:
-                processed = process_transactions(transactions_df)
-                n = save_transactions(processed, safe_name, imp_month, imp_year)
-                st.success(
-                    f"Saved **{n}** transactions from `{file.name}` "
-                    f"({_cal.month_name[imp_month]} {imp_year}). "
-                    f"Ending Balance: RM {balance:,.2f}"
+                # Warn when the chosen month does not match the statement dates
+                # (the usual cause of one PDF being imported twice).
+                parsed_dates = pd.to_datetime(
+                    transactions_df["Date"], format="%d/%m/%y", errors="coerce"
+                ).dropna()
+                if not parsed_dates.empty:
+                    top = parsed_dates.dt.to_period("M").mode().iloc[0]
+                    if (top.month, top.year) != (imp_month, imp_year):
+                        st.warning(
+                            f"`{file.name}`: most transactions are dated "
+                            f"**{_cal.month_name[top.month]} {top.year}**, but you "
+                            f"selected {_cal.month_name[imp_month]} {imp_year}. "
+                            "Check the Statement Month setting."
+                        )
+
+                issues = reconcile_balances(
+                    transactions_df, parser.extract_opening_balance()
                 )
+                if not issues.empty:
+                    st.warning(
+                        f"`{file.name}`: running balance does not reconcile on "
+                        f"{len(issues)} row(s). Some transactions may be missing "
+                        "or mis-parsed; the rows were saved, please review them."
+                    )
+                    with st.expander("Rows that do not reconcile"):
+                        st.dataframe(issues, use_container_width=True, hide_index=True)
+
+                processed = process_transactions(transactions_df, owner_names)
+                result = save_transactions(processed, safe_name, imp_month, imp_year)
+                if result.saved:
+                    st.success(
+                        f"Saved **{result.saved}** transactions from `{file.name}` "
+                        f"({_cal.month_name[imp_month]} {imp_year}). "
+                        f"Ending Balance: RM {balance:,.2f}"
+                    )
+                if result.duplicates:
+                    st.info(
+                        f"Skipped **{result.duplicates}** transaction(s) from "
+                        f"`{file.name}` that were already imported from another statement."
+                    )
             else:
                 st.warning(f"No tables found in {file.name}.")
                 if debug_mode:
@@ -226,7 +297,9 @@ if clean_df.empty:
     st.stop()
 
 # Reclassify both newly imported and historical rows with the current rules.
-clean_df = process_transactions(clean_df)
+clean_df = process_transactions(clean_df, owner_names)
+# Manual edits from the "Review & Edit" tab take priority over the rules.
+clean_df = apply_overrides(clean_df, load_overrides())
 clean_df = clean_df.sort_values("Date")
 
 # ── Sidebar Filters (rendered after data is ready) ────────────────────────────
@@ -415,7 +488,7 @@ top_cat = cat_summary.iloc[0]["Category"] if not cat_summary.empty else "N/A"
 top_cat_amt = cat_summary.iloc[0]["Amount"] if not cat_summary.empty else 0.0
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends", "Budgets & Targets"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends", "Budgets & Targets", "Review & Edit"])
 
 
 # =============================================================================
@@ -423,7 +496,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(["Overview", "Cash Flow Map", "Weekly Ana
 # =============================================================================
 with tab1:
     st.subheader("All Transactions")
-    st.dataframe(df, use_container_width=True)
+    st.dataframe(df.drop(columns=["tx_hash"], errors="ignore"), use_container_width=True)
 
     col1, col2 = st.columns(2)
     with col1:
@@ -1609,3 +1682,66 @@ with tab4:
         lambda v: f"{v:.1f}%"
     )
     st.dataframe(display_monthly.set_index("Month"), use_container_width=True)
+
+
+# =============================================================================
+# TAB 6 — REVIEW & EDIT (manual category overrides)
+# =============================================================================
+with tab6:
+    st.subheader("Review & Edit Categories")
+    st.caption(
+        "Change a transaction's category or type and click Save. Your edits "
+        "override the automatic rules and are kept even if you delete and "
+        "re-import the statement. Untick **Edited** to go back to the automatic "
+        "category. Sidebar filters apply here too."
+    )
+    only_other = st.checkbox("Show only uncategorised (Other)", value=False)
+    review_df = df if not only_other else df[df["Category"] == "Other"]
+    review_df = review_df[
+        ["tx_hash", "Date", "Description", "Amount", "Category", "Type", "Overridden"]
+    ].reset_index(drop=True)
+
+    if review_df.empty:
+        st.info("No transactions match the current filters.")
+    else:
+        edited = st.data_editor(
+            review_df,
+            key="review_editor",
+            hide_index=True,
+            use_container_width=True,
+            disabled=["Date", "Description", "Amount"],
+            column_config={
+                "tx_hash": None,  # hidden
+                "Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
+                "Amount": st.column_config.NumberColumn("Amount (RM)", format="%.2f"),
+                "Category": st.column_config.SelectboxColumn(
+                    "Category",
+                    options=known_categories(clean_df["Category"].unique()),
+                    required=True,
+                ),
+                "Type": st.column_config.SelectboxColumn(
+                    "Type",
+                    options=sorted(set(TRANSACTION_TYPES) | set(clean_df["Type"].unique())),
+                    required=True,
+                ),
+                "Overridden": st.column_config.CheckboxColumn(
+                    "Edited", help="Untick to remove your manual override."
+                ),
+            },
+        )
+        if st.button("Save changes", type="primary"):
+            changed = 0
+            for before, after in zip(review_df.itertuples(), edited.itertuples()):
+                if not before.tx_hash:
+                    continue
+                if before.Overridden and not after.Overridden:
+                    delete_override(before.tx_hash)
+                    changed += 1
+                elif (after.Category, after.Type) != (before.Category, before.Type):
+                    save_override(before.tx_hash, after.Category, after.Type)
+                    changed += 1
+            if changed:
+                st.success(f"Saved {changed} change(s).")
+                st.rerun()
+            else:
+                st.info("No changes to save.")

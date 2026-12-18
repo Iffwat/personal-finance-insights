@@ -19,3 +19,10 @@ class BaseParser(ABC):
         Extracts the ending balance from the PDF.
         """
         pass
+
+    def extract_opening_balance(self):
+        """
+        Returns the statement's opening balance, or None when unknown.
+        Used to reconcile the first transaction's running balance.
+        """
+        return None
