@@ -15,6 +15,16 @@ storage/*
 !storage/*.py
 data/
 
+# Bank statements and exports (personal financial data). Test fixtures must be
+# anonymized text, never real statements.
+*.pdf
+*.PDF
+*.csv
+*.xlsx
+*.xls
+*.ofx
+temp_*
+
 # Virtual Environments
 venv/
 env/
