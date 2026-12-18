@@ -7,6 +7,7 @@ parsers/ and persistence in storage/.
 import calendar as _cal
 import datetime as _dt
 import os
+import tempfile
 
 import pandas as pd
 import streamlit as st
@@ -17,15 +18,18 @@ from analysis.reconcile import reconcile_balances
 from analysis.recurring import detect_recurring
 from analysis.summary import compute_summary
 from parsers.base import PasswordRequiredError
-from parsers.generic_bank import GenericBankParser
+from parsers.registry import AUTO, UPLOAD_TYPES, make_parser, parser_names
 from storage import database as _database
 from storage.database import (
     init_db, statement_exists, save_transactions,
     load_transactions, list_statements, delete_statement, get_db_stats,
     find_duplicate_statements, load_overrides,
     get_owner_names, set_owner_names, load_custom_rules,
+    backup_bytes, restore_backup, delete_all_data,
 )
-from ui.tabs import budgets, cash_flow, monthly, overview, recurring, review, weekly
+from ui.tabs import (
+    budgets, cash_flow, goals, insights, monthly, overview, recurring, review, weekly,
+)
 from ui.theme import apply_theme, render_header
 
 # Initialise SQLite DB (creates tables on first run)
@@ -55,7 +59,10 @@ with st.sidebar:
     if mode == "Import New Statement":
         st.markdown("### Import Settings")
         debug_mode  = st.checkbox("Debug Mode")
-        bank_choice = st.selectbox("Bank Format", ["Maybank", "Generic"])
+        bank_choice = st.selectbox(
+            "Statement Format", parser_names(),
+            help="Auto-detect recognises Maybank PDFs and picks CSV/Excel/OFX by file type.",
+        )
         now_dt      = _dt.datetime.now()
         imp_month   = st.selectbox(
             "Statement Month",
@@ -68,7 +75,8 @@ with st.sidebar:
                             max_value=2035, value=now_dt.year, step=1)
         )
         uploaded_files = st.file_uploader(
-            "Upload PDF Statements", type=["pdf"], accept_multiple_files=True
+            "Upload Statements (PDF, CSV, Excel, OFX)", type=UPLOAD_TYPES,
+            accept_multiple_files=True
         )
         pdf_password = st.text_input(
             "PDF password (if protected)", type="password",
@@ -76,7 +84,7 @@ with st.sidebar:
         )
     else:
         debug_mode     = False
-        bank_choice    = "Maybank"
+        bank_choice    = AUTO
         uploaded_files = None
         pdf_password   = ""
         imp_month      = None
@@ -133,6 +141,43 @@ with st.sidebar:
                     delete_statement(row["filename"])
                     st.rerun()
 
+    # Backup, restore and delete everything
+    with st.expander("Backup & Data", expanded="data_notice" in st.session_state):
+        if "data_notice" in st.session_state:
+            st.success(st.session_state.pop("data_notice"))
+        st.download_button(
+            "Download backup", backup_bytes(),
+            file_name=f"finance-backup-{_dt.date.today():%Y%m%d}.sqlite3",
+            mime="application/octet-stream",
+            help="A copy of everything: statements, transactions, rules, budgets, goals and settings.",
+        )
+        st.markdown("**Restore a backup**")
+        restore_file = st.file_uploader("Backup file", type=["sqlite3", "db"], key="restore_file",
+                                        label_visibility="collapsed")
+        confirm_restore = st.checkbox("Replace my current data with this backup", key="confirm_restore")
+        if st.button("Restore", disabled=not (restore_file and confirm_restore)):
+            try:
+                safety = restore_backup(restore_file.getvalue())
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                st.cache_data.clear()
+                st.session_state["data_notice"] = (
+                    "Backup restored." + (f" Previous data saved to data/backups/{safety.name}." if safety else "")
+                )
+                st.rerun()
+        st.markdown("**Delete all data**")
+        confirm_text = st.text_input("Type DELETE to confirm", key="confirm_delete_all")
+        if st.button("Delete all data", type="primary", disabled=confirm_text.strip() != "DELETE"):
+            safety = delete_all_data()
+            st.cache_data.clear()
+            st.session_state["data_notice"] = (
+                "All data deleted."
+                + (f" A safety copy was kept in data/backups/{safety.name}." if safety else "")
+            )
+            st.rerun()
+        st.caption("Restore and delete keep a copy of your previous data in data/backups/ first.")
+
     st.markdown("---")
     total_tx, total_stmts = get_db_stats()
     st.markdown(
@@ -154,23 +199,22 @@ if mode == "Import New Statement" and uploaded_files:
             )
             continue
 
-        st.write(f"Processing `{file.name}`...")
-        temp_path = f"temp_{file.name}"
-        with open(temp_path, "wb") as fh:
+        # Write the upload to a private temp file (never next to the code).
+        suffix = os.path.splitext(file.name)[1].lower()
+        fd, temp_path = tempfile.mkstemp(suffix=suffix, prefix="statement_")
+        with os.fdopen(fd, "wb") as fh:
             fh.write(file.getbuffer())
+        parser = None
         try:
-            if bank_choice == "Maybank":
-                from parsers.maybank import MaybankParser
-                parser = MaybankParser(temp_path, pdf_password)
-            else:
-                parser = GenericBankParser(temp_path, pdf_password)
+            format_name, parser = make_parser(temp_path, bank_choice, pdf_password)
+            st.write(f"Processing `{file.name}` as **{format_name}**...")
             transactions_df = parser.extract_transactions()
             balance         = parser.extract_ending_balance()
             if transactions_df is not None and not transactions_df.empty:
                 # Warn when the chosen month does not match the statement dates
                 # (the usual cause of one PDF being imported twice).
                 parsed_dates = pd.to_datetime(
-                    transactions_df["Date"], format="%d/%m/%y", errors="coerce"
+                    transactions_df["Date"], dayfirst=True, format="mixed", errors="coerce"
                 ).dropna()
                 if not parsed_dates.empty:
                     top = parsed_dates.dt.to_period("M").mode().iloc[0]
@@ -210,8 +254,8 @@ if mode == "Import New Statement" and uploaded_files:
                         f"`{file.name}` that were already imported from another statement."
                     )
             else:
-                st.warning(f"No tables found in {file.name}.")
-                if debug_mode:
+                st.warning(f"No transactions found in {file.name}.")
+                if debug_mode and suffix == ".pdf":
                     with parser.open() as pdf:
                         if pdf.pages:
                             raw_text = pdf.pages[0].extract_text()
@@ -367,7 +411,10 @@ if filtered < total_rows:
 summary = compute_summary(df)
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
-tab1, tab2, tab3, tab4, tab5, tab7, tab6 = st.tabs(["Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends", "Budgets & Targets", "Recurring", "Review & Edit"])
+tab1, tab2, tab3, tab4, tab5, tab7, tab8, tab9, tab6 = st.tabs([
+    "Overview", "Cash Flow Map", "Weekly Analysis", "Monthly Trends",
+    "Budgets & Targets", "Recurring", "Insights", "Goals", "Review & Edit",
+])
 
 
 with tab1:
@@ -395,3 +442,9 @@ with tab6:
 
 with tab7:
     recurring.render(cached_recurring=cached_recurring, clean_df=clean_df, data_version=data_version)
+
+with tab8:
+    insights.render(clean_df=clean_df, data_version=data_version)
+
+with tab9:
+    goals.render(clean_df=clean_df)

@@ -74,3 +74,58 @@ def uncategorized_merchants(df, category="Other"):
         .sort_values(["Total", "Transactions"], ascending=False)
     )
     return grouped[columns].reset_index(drop=True)
+
+
+# ── Category suggestions (local, no external service) ────────────────────────
+# Categories that describe money movements rather than what was bought; a
+# merchant should not be suggested into these.
+_NOT_SUGGESTED = {
+    "Other", "Person-to-Person Transfer", "Other Internal Transfer",
+    "Savings / Tabung", "Tabung Withdrawal", "Toll Allocation",
+    "Insurance Allocation", "Entertainment Allocation", "Salary / Income",
+    "Expense Reimbursement",
+}
+_GENERIC_WORDS = {"the", "sdn", "bhd", "kedai", "restoran", "pasar", "pusat", "shop", "store"}
+
+
+def brand_word(merchant):
+    """The merchant's leading word ("KK SUPER MART - CGC" -> "kk"), or ''.
+
+    Bank descriptions put the brand first and the branch or place after it,
+    so only the leading word is compared; place names would otherwise make
+    "SUBWAY TAPAH" look like "SHELL TAPAH".
+    """
+    for word in re.findall(r"[a-z0-9]+", str(merchant).lower()):
+        if len(word) >= 2 and not word.isdigit() and word not in _GENERIC_WORDS:
+            return word
+    return ""
+
+
+def suggest_categories(df, merchants):
+    """Suggest a category for uncategorised merchants from your own history.
+
+    A merchant gets a suggestion when a merchant you have already
+    categorised (by rules, your own rules or manual edits) has the same
+    brand word and that brand always had one category. Returns
+    {merchant: (category, matched merchant)}. Runs locally on your data.
+    """
+    if df is None or df.empty or not len(merchants):
+        return {}
+    known = df[~df["Category"].isin(_NOT_SUGGESTED) & (df["Amount"] < 0)]
+    if known.empty:
+        return {}
+    known = known.assign(Merchant=known["Description"].map(merchant_key))
+    known = known.assign(Brand=known["Merchant"].map(brand_word))
+    known = known[known["Brand"] != ""]
+    by_brand = known.groupby("Brand").agg(
+        categories=("Category", lambda s: sorted(set(s))),
+        example=("Merchant", "first"),
+    )
+    suggestions = {}
+    for merchant in merchants:
+        brand = brand_word(merchant)
+        if brand in by_brand.index:
+            categories = by_brand.loc[brand, "categories"]
+            if len(categories) == 1:
+                suggestions[merchant] = (categories[0], by_brand.loc[brand, "example"])
+    return suggestions
