@@ -1,12 +1,11 @@
 from parsers.base import BaseParser
 import pandas as pd
-import pdfplumber
 import re
 
 class GenericBankParser(BaseParser):
     def extract_transactions(self) -> pd.DataFrame:
         all_rows = []
-        with pdfplumber.open(self.pdf_path) as pdf:
+        with self.open() as pdf:
             for page in pdf.pages:
                 tables = page.extract_tables()
                 for table in tables:

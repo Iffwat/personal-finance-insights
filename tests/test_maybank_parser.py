@@ -76,3 +76,46 @@ class ReconciliationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PasswordTests(unittest.TestCase):
+    def test_password_error_is_reported_clearly(self):
+        from unittest import mock
+
+        from pdfminer.pdfdocument import PDFPasswordIncorrect
+
+        from parsers.base import PasswordRequiredError, open_pdf
+
+        def locked(*_args, **_kwargs):
+            # pdfplumber wraps pdfminer's error in its own exception.
+            try:
+                raise PDFPasswordIncorrect()
+            except PDFPasswordIncorrect as exc:
+                raise RuntimeError("wrapped") from exc
+
+        with mock.patch("parsers.base.pdfplumber.open", side_effect=locked):
+            with self.assertRaisesRegex(PasswordRequiredError, "password-protected"):
+                open_pdf("statement.pdf")
+            with self.assertRaisesRegex(PasswordRequiredError, "incorrect"):
+                open_pdf("statement.pdf", password="wrong")
+
+    def test_other_errors_pass_through(self):
+        from unittest import mock
+
+        from parsers.base import open_pdf
+
+        with mock.patch("parsers.base.pdfplumber.open", side_effect=FileNotFoundError("x")):
+            with self.assertRaises(FileNotFoundError):
+                open_pdf("missing.pdf")
+
+    def test_password_is_passed_to_pdfplumber(self):
+        from unittest import mock
+
+        from parsers.maybank import MaybankParser
+
+        with mock.patch("parsers.base.pdfplumber.open") as opened:
+            opened.return_value.__enter__.return_value.pages = []
+            parser = MaybankParser("statement.pdf", password="secret-test")
+            parser.extract_transactions()
+            parser.extract_ending_balance()
+        opened.assert_called_once_with("statement.pdf", password="secret-test")

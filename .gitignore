@@ -37,3 +37,7 @@ env/
 .vscode/
 .idea/
 .DS_Store
+
+# Test coverage data
+.coverage
+htmlcov/

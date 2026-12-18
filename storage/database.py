@@ -115,6 +115,14 @@ def init_db():
                 key TEXT PRIMARY KEY,
                 value TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS custom_rules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                keyword TEXT NOT NULL,
+                category TEXT NOT NULL,
+                type TEXT,
+                position INTEGER NOT NULL DEFAULT 0
+            );
             """
         )
         _migrate(conn)
@@ -460,3 +468,62 @@ def get_owner_names():
 def set_owner_names(names):
     cleaned = [str(n).strip() for n in names if str(n).strip()]
     set_setting("owner_names", "\n".join(cleaned))
+
+
+def load_custom_rules():
+    """Return user rules in evaluation order, one keyword per rule.
+
+    Each item: {"id", "keywords": [keyword], "category", "type_override"}.
+    """
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, keyword, category, type FROM custom_rules ORDER BY position, id"
+        ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "keywords": [row["keyword"]],
+            "category": row["category"],
+            "type_override": row["type"] or None,
+        }
+        for row in rows
+    ]
+
+
+def add_custom_rule(keyword, category, tx_type=None):
+    """Add a user rule that is checked before all existing rules."""
+    keyword = str(keyword or "").strip()
+    if not keyword or not category:
+        raise ValueError("A rule needs a keyword and a category.")
+    init_db()
+    with _connect() as conn:
+        first = conn.execute("SELECT MIN(position) FROM custom_rules").fetchone()[0]
+        position = (first if first is not None else 1) - 1
+        conn.execute(
+            "INSERT INTO custom_rules (keyword, category, type, position) VALUES (?, ?, ?, ?)",
+            (keyword, str(category), tx_type or None, position),
+        )
+
+
+def replace_custom_rules(rules):
+    """Replace all user rules with ``rules`` (iterable of (keyword, category, type)).
+
+    Rows without a keyword or category are dropped; order is preserved.
+    """
+    cleaned = []
+    for keyword, category, tx_type in rules:
+        keyword = "" if keyword is None or pd.isna(keyword) else str(keyword).strip()
+        category = "" if category is None or pd.isna(category) else str(category).strip()
+        if tx_type is None or (not isinstance(tx_type, str) and pd.isna(tx_type)):
+            tx_type = None
+        if keyword and category:
+            cleaned.append((keyword, category, tx_type or None))
+    init_db()
+    with _connect() as conn:
+        conn.execute("DELETE FROM custom_rules")
+        conn.executemany(
+            "INSERT INTO custom_rules (keyword, category, type, position) VALUES (?, ?, ?, ?)",
+            [(k, c, t, i) for i, (k, c, t) in enumerate(cleaned)],
+        )
+    return len(cleaned)

@@ -1,0 +1,259 @@
+{
+  "_comment": "Default categorization rules, checked in order; the first match wins. Rules with priority=true (own Tabung/Booster accounts) run first, then the own-account owner-name check, then your own rules from the app's Rules editor, then the remaining rules here. A keyword matches as a whole word unless it starts or ends with punctuation/space; prefix it with 're:' to use a regular expression.",
+  "rules": [
+    {
+      "category": "Tabung Withdrawal",
+      "keywords": [
+        "wtdrw future",
+        "wtdrw tabung"
+      ],
+      "type": "Internal Transfer",
+      "priority": true
+    },
+    {
+      "category": "Savings / Tabung",
+      "keywords": [
+        "fund future",
+        "tabung future"
+      ],
+      "type": "Internal Transfer",
+      "priority": true
+    },
+    {
+      "category": "Other Internal Transfer",
+      "keywords": [
+        "booster future"
+      ],
+      "type": "Internal Transfer",
+      "priority": true
+    },
+    {
+      "category": "Investment / ASB",
+      "keywords": [
+        "amanah saham",
+        "asnb transfer",
+        "asb transfer"
+      ],
+      "type": "Investment"
+    },
+    {
+      "category": "Salary / Income",
+      "keywords": [
+        "salary",
+        "gaji",
+        "payroll",
+        "emolumen",
+        "allowance",
+        "elaun",
+        "bonus",
+        "dividen",
+        "dividend",
+        "incentive"
+      ],
+      "type": "Income"
+    },
+    {
+      "category": "Expense Reimbursement",
+      "keywords": [
+        "claim"
+      ],
+      "type": "Reimbursement"
+    },
+    {
+      "category": "Subscriptions & Digital Services",
+      "keywords": [
+        "spotify",
+        "apple.com/bill",
+        "openai",
+        "chatgpt",
+        "netflix",
+        "youtube",
+        "disney",
+        "hbo",
+        "viu",
+        "steam"
+      ]
+    },
+    {
+      "category": "Fuel",
+      "keywords": [
+        "petronas",
+        "shell",
+        "petron",
+        "caltex",
+        "setel fuel"
+      ]
+    },
+    {
+      "category": "Toll & Parking",
+      "keywords": [
+        "plus-",
+        "plus highway",
+        "lebuhraya",
+        "toll",
+        "ldp",
+        "kesas",
+        "elite"
+      ]
+    },
+    {
+      "category": "Transport",
+      "keywords": [
+        "grab-",
+        "grab car",
+        "myrapid",
+        "rapidkl",
+        "lrt",
+        "mrt",
+        "ktm",
+        "parking",
+        "maxim",
+        "indriver"
+      ]
+    },
+    {
+      "category": "Food & Dining",
+      "keywords": [
+        "zus coffee",
+        "foodpanda",
+        "grabfood",
+        "grab food",
+        "mcdonald",
+        "kfc",
+        "pizza hut",
+        "domino",
+        "tealive",
+        "starbucks",
+        "restaurant",
+        "re:(?<![a-z])restoran",
+        "kedai makan",
+        "mamak",
+        "cafe",
+        "coffee",
+        "bakery",
+        "ayam gepuk",
+        "warong",
+        "breakfast station",
+        "food empire"
+      ]
+    },
+    {
+      "category": "Groceries",
+      "keywords": [
+        "mydin",
+        "giant",
+        "tesco",
+        "aeon",
+        "jaya grocer",
+        "99 speedmart",
+        "lotus",
+        "cold storage",
+        "econsave",
+        "village grocer",
+        "supermarket",
+        "pasar raya"
+      ]
+    },
+    {
+      "category": "Convenience Stores",
+      "keywords": [
+        "7-eleven",
+        "7 eleven",
+        "kk mart",
+        "mynews",
+        "99-mynews",
+        "my news",
+        "familymart"
+      ]
+    },
+    {
+      "category": "Shopping",
+      "keywords": [
+        "shopee",
+        "lazada",
+        "zalora",
+        "amazon",
+        "taobao",
+        "h&m",
+        "uniqlo",
+        "parkson",
+        "sogo",
+        "padini",
+        "mr diy"
+      ]
+    },
+    {
+      "category": "Insurance / Takaful",
+      "keywords": [
+        "insurans",
+        "insurance",
+        "takaful",
+        "great eastern",
+        "allianz",
+        "prudential",
+        "aia ",
+        "etiqa",
+        "zurich"
+      ]
+    },
+    {
+      "category": "Utilities & Bills",
+      "keywords": [
+        "tnb",
+        "tenaga nasional",
+        "syabas",
+        "indah water",
+        "unifi",
+        "maxis",
+        "celcom",
+        "digi",
+        "astro",
+        "utility",
+        "bill payment"
+      ]
+    },
+    {
+      "category": "Personal Care",
+      "keywords": [
+        "barber",
+        "salon"
+      ]
+    },
+    {
+      "category": "Vehicle Commitment",
+      "keywords": [
+        "duit keta",
+        "axia"
+      ]
+    },
+    {
+      "category": "Family Support",
+      "keywords": [
+        "duit berkat",
+        "family"
+      ]
+    },
+    {
+      "category": "Cash Withdrawal",
+      "keywords": [
+        "atm withdrawal",
+        "cash withdrawal",
+        "pengeluaran tunai",
+        "cdm"
+      ]
+    },
+    {
+      "category": "Person-to-Person Transfer",
+      "keywords": [
+        "transfer to",
+        "transfer from",
+        "transfer drpd",
+        "ibk fund tfr",
+        "duitnow qr",
+        "mae qr",
+        "fund transfer"
+      ],
+      "type": "External Transfer"
+    }
+  ]
+}
