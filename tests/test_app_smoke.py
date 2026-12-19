@@ -90,6 +90,18 @@ class AppSmokeTests(unittest.TestCase):
             goto(app, page)
             self.assert_ok(app)
 
+    def test_every_page_renders_with_one_short_statement(self):
+        # A new user's first import covers only a few weeks.
+        frame = process_transactions(pd.DataFrame([
+            {"Date": "01/10/26", "Description": "SALE DEBIT ZUS COFFEE * KL", "Amount": -15.0},
+            {"Date": "20/10/26", "Description": "SALE DEBIT SHELL * KL", "Amount": -50.0},
+        ]))
+        database.save_transactions(frame, "first.pdf::2026-10", 10, 2026)
+        app = self.run_app()
+        for page in PAGES:
+            goto(app, page)
+            self.assert_ok(app)
+
     def test_page_contents(self):
         seed()
         app = self.run_app()

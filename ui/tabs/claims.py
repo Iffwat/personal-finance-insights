@@ -178,10 +178,12 @@ def _mark(clean_df, table):
         st.caption("No spending to mark yet.")
         return
     last = spending["Date"].max().date()
-    first = (spending["Date"].max() - pd.Timedelta(days=60)).date()
+    earliest = spending["Date"].min().date()
+    # The last 60 days, or everything when there is less history than that.
+    first = max((spending["Date"].max() - pd.Timedelta(days=60)).date(), earliest)
     left, right = st.columns(2)
     period = left.date_input(
-        "Dates", (first, last), min_value=spending["Date"].min().date(), max_value=last,
+        "Dates", (first, last), min_value=earliest, max_value=last,
         key="claims_dates",
     )
     search = right.text_input("Search descriptions", key="claims_search")
