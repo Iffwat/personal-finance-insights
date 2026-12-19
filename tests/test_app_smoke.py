@@ -44,7 +44,7 @@ def seed():
     database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
-PAGES = ["home", "overview", "income", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals",
+PAGES = ["home", "overview", "income", "expenses", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals",
          "insights", "recurring", "tax", "claims", "review", "import", "manage"]
 
 
