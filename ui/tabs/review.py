@@ -4,7 +4,8 @@ import streamlit as st
 
 from analysis.merchants import suggest_categories, uncategorized_merchants
 from analysis.processor import TRANSACTION_TYPES, known_categories, matches_keyword
-from storage.database import add_custom_rule, delete_override, replace_custom_rules, save_override
+from analysis.similar import similar_to_edits
+from storage.database import add_custom_rule, delete_override, get_owner_names, replace_custom_rules, save_override
 
 
 def render(*, clean_df, custom_rules, df):
@@ -64,6 +65,8 @@ def render(*, clean_df, custom_rules, df):
                 st.rerun()
             else:
                 st.info("No changes to save.")
+
+    _similar_section(clean_df)
 
     # ── Uncategorised merchants queue ────────────────────────────────────────
     st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
@@ -195,4 +198,38 @@ def render(*, clean_df, custom_rules, df):
             for _, row in edited_rules.iterrows()
         )
         st.success(f"Saved {kept} rule(s).")
+        st.rerun()
+
+
+def _similar_section(clean_df):
+    """Offer to copy manual edits to the same merchant's other transactions."""
+    rows = similar_to_edits(clean_df, get_owner_names())
+    if rows.empty:
+        return
+    st.markdown('<div class="fancy-divider"></div>', unsafe_allow_html=True)
+    st.subheader("Apply my edits to similar transactions")
+    st.caption(
+        f"**{len(rows)}** transaction(s) share a merchant or person, and direction, "
+        "with one you edited. Untick any that are for something else, then apply. "
+        "Rows are pre-ticked only if none from that merchant has a specific category yet. "
+        "Come back after importing a new statement. Uses all your data."
+    )
+    edited = st.data_editor(
+        rows,
+        # A new key whenever the rows change, so old ticks cannot land on new rows.
+        key=f"similar_{hash(tuple(rows['tx_hash']))}",
+        hide_index=True,
+        width="stretch",
+        disabled=[c for c in rows.columns if c != "Apply"],
+        column_config={
+            "tx_hash": None,
+            "New Type": None,
+            "Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
+            "Amount": st.column_config.NumberColumn("Amount (RM)", format="%.2f"),
+        },
+    )
+    chosen = edited[edited["Apply"]]
+    if st.button(f"Apply to {len(chosen)} ticked", type="primary", disabled=chosen.empty):
+        for row in chosen.to_dict("records"):
+            save_override(row["tx_hash"], row["New Category"], row["New Type"])
         st.rerun()
