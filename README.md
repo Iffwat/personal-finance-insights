@@ -42,62 +42,59 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 
 ## 🚀 Getting Started
 
-### Prerequisites
-Make sure you have Python 3.8+ installed on your machine.
+The app runs on your own computer. You need Python 3.11 or newer.
 
-### Quick start on Windows
+### First-time setup (Windows)
 
-Double-click **`run.bat`**. The first run creates a private Python environment in `.venv` and installs the requirements (a few minutes); later runs start the app straight away at `http://localhost:8501`.
+1. **Install Python** from [python.org/downloads](https://www.python.org/downloads/). Tick **Add python.exe to PATH** during setup.
+2. **Download the app:** on [the GitHub page](https://github.com/Iffwat/personal-finance-insights), click **Code → Download ZIP**.
+3. **Unzip it:** right-click the ZIP and choose **Extract All**. Don't run the app from inside the ZIP.
+4. **Double-click `run.bat`** in the extracted folder. The first run takes a few minutes and needs internet. If Windows shows "Windows protected your PC", click **More info → Run anyway**.
+5. **Open the app** at `http://localhost:8501` if your browser doesn't open by itself. If the window asks for an email, just press Enter.
 
-### Docker
+### Using it the first time
+
+1. Go to **Manage data → Settings** and enter your name as printed on your bank statement, so transfers between your own accounts aren't counted as spending.
+2. Go to **Import**, choose the statement month and year, type the PDF password if there is one, then upload the statement. Maybank PDFs work best; CSV, Excel, OFX and QFX files also work.
+3. Check **Review & Edit** and correct any wrong categories.
+4. Open **Home** to see your summary.
+
+### Everyday use
+
+- **Start:** double-click `run.bat`.
+- **Stop:** close the black window.
+- **Your data:** it's in `C:\Users\<your name>\PersonalFinanceInsights`.
+- **Backup:** use **Manage data → Download backup** now and then, and keep the file somewhere safe.
+- **Update:** download the new ZIP, extract it and run `run.bat`. Your data stays.
+
+### Mac or Linux
+
+There's no one-click launcher yet. Download and unzip the app (or clone it), then in a terminal inside its folder:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Next time, run only the second and last lines.
+
+### Docker (optional)
 
 ```bash
 docker build -t finance-insights .
-docker run -p 8501:8501 -v "$(pwd)/data:/app/data" finance-insights
+docker run -p 127.0.0.1:8501:8501 -v "$(pwd)/data:/app/data" finance-insights
 ```
 
-The database stays in your local `data/` folder, outside the image.
-
-### Manual installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Iffwat/personal-finance-insights.git
-   cd personal-finance-insights
-   ```
-
-2. **Create a virtual environment (optional but recommended)**
-   ```bash
-   python -m venv venv
-   # On Windows
-   venv\Scripts\activate
-   # On macOS/Linux
-   source venv/bin/activate
-   ```
-
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-### Running the App
-
-Start the Streamlit server with the following command:
-```bash
-streamlit run app.py
-```
-The application will open automatically in your default web browser (usually at `http://localhost:8501`).
-
-## 📖 Usage
-
-1. **Import Statements**: Open the **Import** page (under Data), leave the format on **Auto-detect** (or pick one), and upload PDF, CSV, Excel or OFX statements. Enter your name(s) as printed on the statement on **Manage data → Settings** so transfers between your own accounts are not counted as spending.
-2. **Review Data**: The app will extract your transactions and securely store them in the local database.
-3. **Analyze**: Start on **Home**, then open any page from the menu on the left.
+With Docker, the database stays in the local `data/` folder, outside the image.
 
 ## 🔒 Privacy & Security
-This application runs entirely locally. Your bank statements and financial data are never transmitted over the internet or sent to external servers; category suggestions are worked out from your own history on your computer. Data is kept in the git-ignored `data/` directory. Restore and delete-all first save a copy of your previous data to `data/backups/`. PDF passwords are only used to open the file during import and are never stored.
+This application runs entirely locally. Your bank statements and financial data are never transmitted over the internet or sent to external servers; category suggestions are worked out from your own history on your computer. The app only accepts connections from your own computer, and Streamlit's usage statistics are turned off. Data is kept in the `PersonalFinanceInsights` folder in your home folder (for example `C:\Users\you\PersonalFinanceInsights`), outside the app folder, so updating or replacing the app keeps it. Set the `FINANCE_DATA_DIR` environment variable to use another folder. Restore and delete-all first save a copy of your previous data to its `backups` folder. PDF passwords are only used to open the file during import and are never stored.
 
-The database file itself is not encrypted: anyone with access to your user account can read `data/finance.sqlite3`. Use your operating system's disk encryption (e.g. BitLocker) to protect it at rest.
+If you used an earlier version, your data is copied from the app's `data/` folder the first time you start this one. The old copy is left there; once you have checked your data, delete that folder.
+
+The database file itself is not encrypted: anyone with access to your user account can read `PersonalFinanceInsights/finance.sqlite3`. Use your operating system's disk encryption (e.g. BitLocker) to protect it at rest.
 
 ## 🤝 Contributing
 Contributions, issues, and feature requests are welcome! Feel free to check the issues page.
