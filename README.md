@@ -96,6 +96,10 @@ If you used an earlier version, your data is copied from the app's `data/` folde
 
 The database file itself is not encrypted: anyone with access to your user account can read `PersonalFinanceInsights/finance.sqlite3`. Use your operating system's disk encryption (e.g. BitLocker) to protect it at rest.
 
+## 📄 Licence
+
+Released under the [MIT License](LICENSE).
+
 ## 🤝 Contributing
 Contributions, issues, and feature requests are welcome! Feel free to check the issues page.
 
