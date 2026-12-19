@@ -1,6 +1,6 @@
 """Personal Finance Insights: Streamlit entry point.
 
-This file loads the data, draws the sidebar (page menu, filters, language)
+This file loads the data, draws the sidebar (page menu, filters)
 and routes to the pages. Page content lives in ui/tabs/ (dashboards) and
 ui/screens/ (Home, Import, Manage data); analysis in analysis/, parsing in
 parsers/ and persistence in storage/.
@@ -18,7 +18,7 @@ from storage.database import (
 )
 from ui import filters
 from ui.common import empty_state, scope_note
-from ui.i18n import LANGUAGES, current_language, set_language, t
+from ui.i18n import t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
     budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, kwsp, monthly, overview, recurring,
@@ -202,19 +202,13 @@ for key, section, title_key, icon, func in PAGE_SPECS:
 current = st.navigation(sections, expanded=True)
 
 
-# ── Sidebar: filters (only where they apply), then language and stats ───────
+# ── Sidebar: filters (only where they apply), then stats ───────
 if has_data and current.url_path in FILTERED:
     view["df"] = filters.render(clean_df)
     view["summary"] = compute_summary(view["df"])
 
 with st.sidebar:
     st.divider()
-    codes = list(LANGUAGES)
-    chosen = st.selectbox(t("language"), codes, index=codes.index(current_language()),
-                          format_func=LANGUAGES.get, key="lang_select")
-    if chosen != current_language():
-        set_language(chosen)
-        st.rerun()
     total_tx, total_stmts = get_db_stats()
     st.caption(t("stats", s=total_stmts, n=f"{total_tx:,}"))
     st.caption(t("theme_hint"))

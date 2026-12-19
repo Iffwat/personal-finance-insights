@@ -23,7 +23,6 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 - **Filters where they apply**: date, category, type, keyword and amount filters appear in the menu only on Overview, Cash Flow, Weekly, Budgets and Review, and keep their values when you move between pages. A badge on every page says whether it uses the filters or all your data.
 - **Clickable charts and steady colours**: click a bar in Overview's *Expenses by Category* chart to list its transactions (double-click the chart to clear). Each category keeps the same colour in every chart.
 - **Keyboard shortcuts**: in Tax Relief, turn on *One at a time, with keyboard shortcuts* to go through suggestions with **Y** (confirm), **N** (not claimable) and **S** (skip). In Review & Edit, **Ctrl+Enter** adds the rule.
-- **Bahasa Melayu**: pick the language at the bottom of the menu. The menu, filters, Home and shared notices are translated; the other pages are still in English.
 - **Tidier descriptions**: when a transaction runs over a page break, PDF statements glue the page footer and the next page's header into its description. That text is removed when the data is shown, so the transaction is categorised and matched by its real description. Stored data is not changed.
 - **Interactive Dashboards**: Deep dive into your spending and income trends with rich, dynamic charts powered by **Plotly**.
 - **Financial KPIs**: Quickly understand your financial health at a glance with top-level key performance indicators (Total Income, Total Expenses, Net Savings, etc.).

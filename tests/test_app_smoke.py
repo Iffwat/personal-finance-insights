@@ -165,14 +165,6 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(app.metric[0].value, "RM 720.00")  # Decathlon 600 + Coursera 120
         self.assertEqual(app.metric[1].value, "0")
 
-    def test_malay_labels(self):
-        seed()
-        app = self.run_app()
-        app.sidebar.selectbox(key="lang_select").set_value("ms").run()
-        self.assert_ok(app)
-        self.assertTrue(any("hero-title\">Utama<" in m.value for m in app.markdown))
-        self.assertEqual(database.get_setting("language"), "ms")
-
 
 if __name__ == "__main__":
     unittest.main()
