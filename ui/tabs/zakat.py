@@ -8,7 +8,7 @@ from analysis.income import income_rows
 from analysis.insights import latest_balance, tabung_balance
 from analysis.investments import holdings_from_json
 from analysis.zakat import (
-    gold_value, income_zakat, load_rates, paid_rows, period_for, wealth_zakat,
+    gold_value, had_kifayah, income_zakat, load_rates, paid_rows, period_for, wealth_zakat,
 )
 from storage.database import get_setting, set_setting
 from ui.common import metric_grid, rm
@@ -83,7 +83,7 @@ def render(*, clean_df, today=None):
 
     form = _Form()
     year_income, savings, asb, other = _from_statements(clean_df)
-    income = _income(form, year_income, nisab, rate)
+    income = _income(form, rates, chosen, year_income, nisab, rate)
     wealth = _wealth(form, rates, savings, asb, other, nisab, rate)
 
     if st.button("Save my figures", key="zak_save"):
@@ -95,7 +95,34 @@ def render(*, clean_df, today=None):
     _sources(rates)
 
 
-def _income(form, year_income, nisab, rate):
+def _household(form, rates, period):
+    """The had kifayah total, from who is in the household or typed in."""
+    table = rates["had_kifayah"]
+    # A total saved earlier keeps being used until you switch it off.
+    manual = st.checkbox(
+        "Enter the had kifayah total myself", key="zak_hk_manual",
+        value=bool(form.saved.get("hk_manual", form.saved.get("had_kifayah", 0))),
+        help="For a case the list does not cover. A working wife counts only herself: "
+             "get her figure from the LZS calculator under Sources.")
+    form.values["hk_manual"] = manual
+    if manual:
+        return form.amount("had_kifayah", "Had kifayah for your household, a year (RM)")
+    st.markdown(f"**Your household** (head of household, {rm(table['head'], 0)}, is always counted)")
+    counts, columns = {}, st.columns(2)
+    for i, member in enumerate(table["members"]):
+        key = f"hk_{member['id']}"
+        counts[member["id"]] = columns[i % 2].number_input(
+            f"{member['label']}: {rm(member['amount'], 0)}", min_value=0, max_value=20, step=1,
+            value=int(form.saved.get(key, 0) or 0), key=f"zak_{key}")
+        form.values[key] = counts[member["id"]]
+    total = had_kifayah(table, counts)
+    st.write(f"Had kifayah: **{rm(total)}** a year.")
+    if period not in table["checked_periods"]:
+        st.caption("These rates were not checked for this haul period.")
+    return total
+
+
+def _income(form, rates, period, year_income, nisab, rate):
     _section("Zakat on income (zakat pendapatan)")
     method = st.radio("Method", ["Without deductions (on gross)", "With deductions"],
                       horizontal=True, key="zak_method")
@@ -105,10 +132,8 @@ def _income(form, year_income, nisab, rate):
              "for gross, use your payslips or EA form. Include side income, rent and gifts.")
     deductions = {}
     if method == "With deductions":
-        st.caption("Get your had kifayah total (basic needs for your household) from the LZS "
-                   "calculator linked under Sources. It is not filled in here.")
         deductions = {
-            "had_kifayah": form.amount("had_kifayah", "Had kifayah for your household, a year (RM)"),
+            "had_kifayah": _household(form, rates, period),
             "epf": form.amount("epf", "Your own EPF contribution for the year (RM)"),
             "non_halal": form.amount("non_halal", "Non-Shariah income included above (RM)"),
             "adjustments": form.amount(

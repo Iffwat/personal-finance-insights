@@ -9,6 +9,20 @@
     {"label": "Jul - Dec 2025", "start": "2025-07-01", "end": "2025-12-31", "nisab": 35449.0}
   ],
   "jewellery_uruf_grams": 800,
+  "had_kifayah": {
+    "checked_periods": ["Jul - Dec 2026", "Jan - Jun 2026", "Jul - Dec 2025"],
+    "head": 14580,
+    "members": [
+      {"id": "working_adult", "label": "Spouse or adult who works", "amount": 4944},
+      {"id": "adult", "label": "Adult not working (18 and above)", "amount": 2004},
+      {"id": "student", "label": "Dependant in higher education", "amount": 7356},
+      {"id": "child_7_17", "label": "Dependant aged 7 to 17", "amount": 4896},
+      {"id": "child_0_6", "label": "Dependant aged 6 and below", "amount": 2100},
+      {"id": "disabled_child", "label": "Disabled child", "amount": 2964},
+      {"id": "chronic", "label": "Chronically ill dependant", "amount": 2916},
+      {"id": "childcare", "label": "Childcare cost (per person)", "amount": 3960}
+    ]
+  },
   "gold_price_date": "2026-12-11",
   "gold_price_per_gram": {"24K": 521.23, "23K": 495.17, "22K": 477.44, "21K": 456.07, "20K": 435.22, "18K": 390.92},
   "fitrah_per_person": {

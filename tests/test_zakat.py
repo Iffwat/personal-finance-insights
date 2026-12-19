@@ -3,7 +3,7 @@ import unittest
 
 import pandas as pd
 
-from analysis.zakat import gold_value, income_zakat, load_rates, paid_rows, period_for, wealth_zakat
+from analysis.zakat import gold_value, had_kifayah, income_zakat, load_rates, paid_rows, period_for, wealth_zakat
 
 
 class ZakatTests(unittest.TestCase):
@@ -12,6 +12,12 @@ class ZakatTests(unittest.TestCase):
         after = income_zakat(120000, 38748, 0.025, had_kifayah=31416, epf=13200)
         self.assertEqual((after["assessed"], after["due"]), (75384.0, 1884.6))
         self.assertEqual(income_zakat(38747, 38748, 0.025)["due"], 0.0)
+
+    def test_had_kifayah_matches_the_ezakat_example(self):
+        table = load_rates()["had_kifayah"]
+        self.assertEqual(had_kifayah(table, {}), 14580.0)
+        family = {"working_adult": 1, "child_7_17": 2, "child_0_6": 1}
+        self.assertEqual(had_kifayah(table, family), 31416.0)
 
     def test_wealth_is_pooled_for_nisab(self):
         alone = wealth_zakat({"Savings": 30000}, 38748, 0.025)

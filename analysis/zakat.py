@@ -32,6 +32,15 @@ def period_for(rates, day):
     return newest, False
 
 
+def had_kifayah(table, counts):
+    """Yearly basic-needs deduction: the head of household plus each member.
+
+    ``counts`` is {member id: number of people}.
+    """
+    return float(table["head"] + sum(
+        member["amount"] * int(counts.get(member["id"], 0)) for member in table["members"]))
+
+
 def income_zakat(gross, nisab, rate, had_kifayah=0.0, epf=0.0, non_halal=0.0, adjustments=0.0):
     """Yearly zakat on income. Leave the deductions at 0 for the gross method.
 
