@@ -45,7 +45,7 @@ def seed():
 
 
 PAGES = ["home", "overview", "income", "expenses", "savings", "investments", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals",
-         "insights", "recurring", "tax", "claims", "review", "import", "manage"]
+         "insights", "recurring", "tax", "zakat", "claims", "review", "import", "manage"]
 
 
 def goto(app, url_path):

@@ -22,7 +22,7 @@ from ui.i18n import LANGUAGES, current_language, set_language, t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
     budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, monthly, overview, recurring,
-    review, savings, tax, weekly,
+    review, savings, tax, weekly, zakat,
 )
 from ui.theme import apply_theme, page_header
 
@@ -100,6 +100,7 @@ HERO = {
     "page_insights": ("sec_planning", "💡"),
     "page_recurring": ("sec_planning", "🔁"),
     "page_tax": ("sec_admin", "🧾"),
+    "page_zakat": ("sec_admin", "🕌"),
     "page_claims": ("sec_admin", "💼"),
     "page_review": ("sec_data", "✏️"),
     "page_import": ("sec_data", "📥"),
@@ -179,6 +180,8 @@ PAGE_SPECS = [
             cached_recurring=cached_recurring, clean_df=clean_df, data_version=data_version))),
     ("tax", "sec_admin", "page_tax", ":material/receipt_long:", _page(
         "page_tax", lambda: tax.render(clean_df=clean_df))),
+    ("zakat", "sec_admin", "page_zakat", ":material/volunteer_activism:", _page(
+        "page_zakat", lambda: zakat.render(clean_df=clean_df))),
     ("claims", "sec_admin", "page_claims", ":material/work:", _page(
         "page_claims", lambda: claims.render(clean_df=clean_df))),
     ("review", "sec_data", "page_review", ":material/edit_note:", _page(

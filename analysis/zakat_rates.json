@@ -1,0 +1,30 @@
+{
+  "state": "Selangor",
+  "authority": "Lembaga Zakat Selangor (LZS)",
+  "checked_on": "2026-12-19",
+  "rate": 0.025,
+  "periods": [
+    {"label": "Jul - Dec 2026", "start": "2026-07-01", "end": "2026-12-31", "nisab": 38748.0},
+    {"label": "Jan - Jun 2026", "start": "2026-01-01", "end": "2026-06-30", "nisab": 42047.0},
+    {"label": "Jul - Dec 2025", "start": "2025-07-01", "end": "2025-12-31", "nisab": 35449.0}
+  ],
+  "jewellery_uruf_grams": 800,
+  "gold_price_date": "2026-12-11",
+  "gold_price_per_gram": {"24K": 521.23, "23K": 495.17, "22K": 477.44, "21K": 456.07, "20K": 435.22, "18K": 390.92},
+  "fitrah_per_person": {
+    "RM 8 (imported white rice or local super special rice)": 8,
+    "RM 16 (parboiled, brown, glutinous or fragrant rice)": 16,
+    "RM 25 (ponni, Japanese, basmati, red or black rice)": 25
+  },
+  "sources": [
+    {"name": "Nisab by period and gold price", "url": "https://ezakat.org/kadar-nisab-semasa/"},
+    {"name": "Income calculator and method", "url": "https://ezakat.org/kalkulator-zakat-pendapatan/"},
+    {"name": "Savings calculator and method", "url": "https://ezakat.org/kalkulator-zakat-simpanan/"},
+    {"name": "Shares and investments", "url": "https://ezakat.org/kalkulator-zakat-saham/"},
+    {"name": "ASB and ASNB funds", "url": "https://ezakat.org/kalkulator-zakat-asnb/"},
+    {"name": "Gold and jewellery", "url": "https://ezakat.org/kalkulator-zakat-emas/"},
+    {"name": "Lembaga Zakat Selangor", "url": "https://www.zakatselangor.com.my/informasi/"},
+    {"name": "Savings rules (LZS)", "url": "https://www.zakatselangor.com.my/zakat-wang-simpanan/"},
+    {"name": "Had kifayah calculator (LZS)", "url": "https://jom.zakat4u.com.my/halaman-utama/bayar-zakat/#kira-zakat"}
+  ]
+}
