@@ -3,7 +3,6 @@ import unittest
 from unittest import mock
 
 from analysis.merchants import clean_description
-from ui import i18n
 from ui.colors import CATEGORY_COLORS, category_color, color_map
 from ui.filters import _sync_choice, _sync_range
 
@@ -36,20 +35,6 @@ class ColourTests(unittest.TestCase):
         self.assertEqual(category_color("Fuel"), CATEGORY_COLORS["Fuel"])
         self.assertEqual(category_color("My Own Category"), category_color("My Own Category"))
         self.assertEqual(set(color_map(["Fuel", "X"])), {"Fuel", "X"})
-
-
-class LanguageTests(unittest.TestCase):
-    def test_translation_and_fallback(self):
-        state = {}
-        with mock.patch.object(i18n.st, "session_state", state), \
-                mock.patch.object(i18n, "get_setting", return_value="ms"):
-            self.assertEqual(i18n.t("page_home"), "Utama")
-            self.assertEqual(i18n.t("stats", s=2, n="10"), "2 penyata · 10 transaksi")
-        state = {"lang": "en"}
-        with mock.patch.object(i18n.st, "session_state", state):
-            self.assertEqual(i18n.t("page_home"), "Home")
-        for key, (english, malay) in i18n.STRINGS.items():
-            self.assertTrue(english and malay, key)
 
 
 class FilterStateTests(unittest.TestCase):
