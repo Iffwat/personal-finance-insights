@@ -1,13 +1,16 @@
 """Local SQLite persistence for Personal Finance Insights.
 
-The database lives under the ignored data/ directory. Only application code is
-committed; bank statements and transaction records remain local to the user.
+The database lives in the user's home folder (PersonalFinanceInsights/), outside
+the app folder, so replacing the app with a newer version keeps the data. Set
+FINANCE_DATA_DIR to keep it somewhere else.
 """
 from collections import Counter, namedtuple
 from pathlib import Path
 import hashlib
 import json
+import os
 import re
+import shutil
 import sqlite3
 from contextlib import contextmanager
 
@@ -15,7 +18,10 @@ import pandas as pd
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_DIR / "data"
+# Where versions before the home-folder move kept the database.
+LEGACY_DATA_DIR = PROJECT_DIR / "data"
+HOME_DATA_DIR = Path.home() / "PersonalFinanceInsights"
+DATA_DIR = Path(os.environ.get("FINANCE_DATA_DIR") or HOME_DATA_DIR).expanduser()
 DB_PATH = DATA_DIR / "finance.sqlite3"
 
 SaveResult = namedtuple("SaveResult", ["saved", "duplicates"])
@@ -211,11 +217,39 @@ def schema_version():
         return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
+def _migrate_legacy_data():
+    """Copy data kept inside the app folder to the home folder, once.
+
+    Only fills an empty home folder, never a custom location. The old copy is
+    left where it was.
+    """
+    legacy_db = LEGACY_DATA_DIR / "finance.sqlite3"
+    if DB_PATH != HOME_DATA_DIR / "finance.sqlite3" or DB_PATH.exists() or not legacy_db.exists():
+        return
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    legacy_backups = LEGACY_DATA_DIR / BACKUP_DIR_NAME
+    if legacy_backups.is_dir():
+        shutil.copytree(legacy_backups, DATA_DIR / BACKUP_DIR_NAME, dirs_exist_ok=True)
+    # The database goes last and is renamed into place, so an interrupted copy
+    # is retried on the next start instead of leaving half a database.
+    partial = DB_PATH.with_name(DB_PATH.name + ".migrating")
+    partial.unlink(missing_ok=True)
+    source = sqlite3.connect(str(legacy_db))
+    target = sqlite3.connect(str(partial))
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    os.replace(partial, DB_PATH)
+
+
 def init_db():
     """Create or upgrade the local database schema (cheap after the first call)."""
     key = str(DB_PATH)
     if key in _initialized_paths and DB_PATH.exists():
         return
+    _migrate_legacy_data()
     with _connect() as conn:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
         if current > SCHEMA_VERSION:
@@ -655,7 +689,7 @@ def restore_backup(data):
     """Replace the database with backup ``data`` (bytes of a SQLite file).
 
     The file is validated first; the current database is saved to
-    data/backups/ before it is replaced. Returns the safety-backup path.
+    the data folder's backups/ before it is replaced. Returns the safety-backup path.
     """
     import tempfile
 
@@ -697,7 +731,7 @@ def restore_backup(data):
 def delete_all_data():
     """Erase every statement, transaction, rule, budget, goal and setting.
 
-    A safety copy is written to data/backups/ first. Returns its path.
+    A safety copy is written to the backups/ folder first. Returns its path.
     """
     init_db()
     safety = _write_safety_backup("delete-all")

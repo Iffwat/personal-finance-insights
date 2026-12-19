@@ -1,4 +1,11 @@
 # App look. Light and dark are both kept; pick one in the ⋮ menu.
+[server]
+# Only this computer can open the app; other devices on the network cannot.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
 [theme]
 primaryColor = "#7c5cff"
 baseRadius = "large"

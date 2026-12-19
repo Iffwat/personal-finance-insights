@@ -12,7 +12,7 @@ if %errorlevel%==0 (set "PYTHON=py -3") else (set "PYTHON=python")
 
 %PYTHON% --version >nul 2>nul
 if errorlevel 1 (
-    echo Python 3.9 or newer is required. Install it from https://www.python.org/downloads/
+    echo Python 3.11 or newer is required. Install it from https://www.python.org/downloads/
     echo and tick "Add python.exe to PATH" during setup.
     pause
     exit /b 1

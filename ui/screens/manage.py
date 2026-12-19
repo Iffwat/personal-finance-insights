@@ -4,6 +4,7 @@ import datetime as _dt
 
 import streamlit as st
 
+from storage import database
 from storage.database import (
     backup_bytes, delete_all_data, delete_statement, find_duplicate_statements,
     get_owner_names, list_statements, restore_backup, set_owner_names,
@@ -92,7 +93,7 @@ def _backup():
         else:
             st.cache_data.clear()
             st.session_state["data_notice"] = (
-                "Backup restored." + (f" Previous data saved to data/backups/{safety.name}." if safety else "")
+                "Backup restored." + (f" Previous data saved to {safety}." if safety else "")
             )
             st.rerun()
     st.markdown("**Delete all data**")
@@ -102,7 +103,8 @@ def _backup():
         st.cache_data.clear()
         st.session_state["data_notice"] = (
             "All data deleted."
-            + (f" A safety copy was kept in data/backups/{safety.name}." if safety else "")
+            + (f" A safety copy was kept at {safety}." if safety else "")
         )
         st.rerun()
-    st.caption("Restore and delete keep a copy of your previous data in data/backups/ first.")
+    st.caption(f"Your data is stored in `{database.DATA_DIR}`. Restore and delete keep a copy "
+               "of your previous data in its `backups` folder first.")
