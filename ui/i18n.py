@@ -17,6 +17,7 @@ STRINGS = {
     "sec_data": ("Data", "Data"),
     "page_home": ("Home", "Utama"),
     "page_overview": ("Overview", "Gambaran keseluruhan"),
+    "page_income": ("Income", "Pendapatan"),
     "page_cash_flow": ("Cash Flow", "Aliran tunai"),
     "page_weekly": ("Weekly", "Mingguan"),
     "page_monthly": ("Monthly Trends", "Trend bulanan"),
@@ -33,6 +34,7 @@ STRINGS = {
     # Page banner subtitles
     "sub_home": ("Your money at a glance", "Ringkasan kewangan anda"),
     "sub_overview": ("Every transaction, by category and type", "Semua transaksi, mengikut kategori dan jenis"),
+    "sub_income": ("What you earn, how steady it is and what to do with it", "Pendapatan anda, kestabilannya dan apa patut dibuat"),
     "sub_cash_flow": ("Where your money comes from and where it goes", "Dari mana wang datang dan ke mana ia pergi"),
     "sub_weekly": ("Spending week by week", "Perbelanjaan minggu demi minggu"),
     "sub_monthly": ("How each month compares", "Perbandingan setiap bulan"),

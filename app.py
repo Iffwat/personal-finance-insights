@@ -21,7 +21,7 @@ from ui.common import empty_state, scope_note
 from ui.i18n import LANGUAGES, current_language, set_language, t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
-    budgets, cash_flow, claims, cost_of_living, goals, insights, monthly, overview, recurring, review, tax,
+    budgets, cash_flow, claims, cost_of_living, goals, income, insights, monthly, overview, recurring, review, tax,
     weekly,
 )
 from ui.theme import apply_theme, page_header
@@ -87,6 +87,7 @@ def _needs_data():
 HERO = {
     "page_home": ("sec_home", "🏠"),
     "page_overview": ("sec_dashboard", "📊"),
+    "page_income": ("sec_dashboard", "💰"),
     "page_cash_flow": ("sec_dashboard", "💸"),
     "page_weekly": ("sec_dashboard", "🗓️"),
     "page_monthly": ("sec_dashboard", "📈"),
@@ -148,6 +149,8 @@ PAGE_SPECS = [
     ("home", "sec_home", "page_home", ":material/home:", _home),
     ("overview", "sec_dashboard", "page_overview", ":material/table_chart:", _page(
         "page_overview", lambda: overview.render(df=view["df"], summary=view["summary"]), True)),
+    ("income", "sec_dashboard", "page_income", ":material/payments:", _page(
+        "page_income", lambda: income.render(clean_df=clean_df))),
     ("cash-flow", "sec_dashboard", "page_cash_flow", ":material/account_tree:", _page(
         "page_cash_flow", lambda: cash_flow.render(summary=view["summary"]), True)),
     ("weekly", "sec_dashboard", "page_weekly", ":material/date_range:", _page(
