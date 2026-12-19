@@ -30,8 +30,9 @@ def render(*, df, has_dates):
     reim_w = (wdf[wdf["Type"] == "Reimbursement"]
               .groupby("Week")["Amount"].sum().reset_index()
               .rename(columns={"Amount": "Reimbursements"}))
-    exp_w = (wdf[wdf["Type"] == "Expense"].copy()
-             .assign(Amount=lambda x: x["Amount"].abs())
+    # Refunds are positive, so flipping the sign nets them off spending.
+    exp_w = (wdf[wdf["Type"].isin(["Expense", "Refund"])].copy()
+             .assign(Amount=lambda x: -x["Amount"])
              .groupby("Week")["Amount"].sum().reset_index()
              .rename(columns={"Amount": "Expense"}))
     ext_in_w = (wdf[(wdf["Type"] == "External Transfer") & (wdf["Amount"] > 0)]
@@ -42,7 +43,7 @@ def render(*, df, has_dates):
                  .groupby("Week")["Amount"].sum().reset_index()
                  .rename(columns={"Amount": "TransfersOut"}))
     inv_w = (wdf[wdf["Type"] == "Investment"].copy()
-             .assign(Amount=lambda x: x["Amount"].abs())
+             .assign(Amount=lambda x: -x["Amount"])
              .groupby("Week")["Amount"].sum().reset_index()
              .rename(columns={"Amount": "Investments"}))
     tabung_w = (wdf[(wdf["Type"] == "Internal Transfer") & (wdf["Category"].isin(["Savings / Tabung", "Tabung Withdrawal"]))]
@@ -62,15 +63,15 @@ def render(*, df, has_dates):
         weekly["Income"] + weekly["Reimbursements"] + weekly["TransfersIn"]
         - weekly["Expense"] - weekly["TransfersOut"] - weekly["Investments"]
     )
-    weekly["WeekLabel"] = weekly["Week"].dt.strftime("W%W\\n%d %b")
+    weekly["WeekLabel"] = weekly["Week"].dt.strftime("W%W %d %b")
     weekly["NetClass"] = weekly["Net"].apply(lambda v: "Surplus" if v >= 0 else "Deficit")
 
     # ── SECTION 1: Weekly KPI strip ─────────────────────────────────────────
     num_weeks   = len(weekly)
     best_week_i = weekly["Net"].idxmax() if not weekly.empty else None
     worst_week_i= weekly["Net"].idxmin() if not weekly.empty else None
-    best_week   = weekly.loc[best_week_i, "WeekLabel"].replace("\n", " ") if best_week_i is not None else "N/A"
-    worst_week  = weekly.loc[worst_week_i, "WeekLabel"].replace("\n", " ") if worst_week_i is not None else "N/A"
+    best_week   = weekly.loc[best_week_i, "WeekLabel"] if best_week_i is not None else "N/A"
+    worst_week  = weekly.loc[worst_week_i, "WeekLabel"] if worst_week_i is not None else "N/A"
     avg_weekly_exp = weekly["Expense"].mean() if not weekly.empty else 0
     avg_weekly_inc = weekly["Income"].mean()  if not weekly.empty else 0
 
@@ -356,13 +357,13 @@ def render(*, df, has_dates):
         week_detail = wdf[wdf["WeekLabel"] == sel_week].copy()
 
         d1, d2, d3 = st.columns(3)
-        w_inc = week_detail[week_detail["Type"] == "Income"]["Amount"].clip(lower=0).sum()
-        w_reim = week_detail[week_detail["Type"] == "Reimbursement"]["Amount"].clip(lower=0).sum()
-        w_exp = week_detail[week_detail["Type"] == "Expense"]["Amount"].abs().sum()
+        w_inc = week_detail[week_detail["Type"] == "Income"]["Amount"].sum()
+        w_reim = week_detail[week_detail["Type"] == "Reimbursement"]["Amount"].sum()
+        w_exp = -week_detail[week_detail["Type"].isin(["Expense", "Refund"])]["Amount"].sum()
         w_ext = week_detail[week_detail["Type"] == "External Transfer"]
         w_ext_in = w_ext.loc[w_ext["Amount"] > 0, "Amount"].sum()
         w_ext_out = w_ext.loc[w_ext["Amount"] < 0, "Amount"].abs().sum()
-        w_inv = week_detail[week_detail["Type"] == "Investment"]["Amount"].abs().sum()
+        w_inv = -week_detail[week_detail["Type"] == "Investment"]["Amount"].sum()
         w_net = w_inc + w_reim + w_ext_in - w_exp - w_ext_out - w_inv
         nl    = "Surplus" if w_net >= 0 else "Deficit"
 

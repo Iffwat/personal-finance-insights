@@ -95,7 +95,7 @@ class _Report(FPDF):
             self.cell(0, 6, _rm(value), new_x="LMARGIN", new_y="NEXT")
 
 
-def build_monthly_report(clean_df, year, month, budgets=None):
+def build_monthly_report(clean_df, year, month, budgets=None, hidden_recurring=()):
     """Return the PDF bytes of a one-month summary report.
 
     ``clean_df`` is the processed transaction frame (all history, so trends
@@ -182,7 +182,8 @@ def build_monthly_report(clean_df, year, month, budgets=None):
             )
 
     # Recurring payments
-    recurring = detect_recurring(data[data["Date"] <= month_df["Date"].max()])
+    recurring = detect_recurring(data[data["Date"] <= month_df["Date"].max()],
+                                 exclude=hidden_recurring)
     if not recurring.empty:
         pdf.section("Recurring payments")
         pdf.table(

@@ -26,15 +26,20 @@ def compute_summary(df: pd.DataFrame) -> dict:
     expense_df = df[df["Type"] == "Expense"].copy()
     external_transfer_df = df[df["Type"] == "External Transfer"].copy()
     investment_df = df[df["Type"] == "Investment"].copy()
+    refund_df = df[df["Type"] == "Refund"].copy()
 
     expense_df["Amount"] = expense_df["Amount"].abs()
     savings_in_df["Amount"] = savings_in_df["Amount"].abs()
     savings_out_df["Amount"] = savings_out_df["Amount"].abs()
-    investment_df["Amount"] = investment_df["Amount"].abs()
+    # Net invested: money coming back from an investment lowers it (may go negative).
+    investment_df["Amount"] = -investment_df["Amount"]
 
-    total_income = income_df["Amount"].clip(lower=0).sum()
-    total_reimbursements = reimbursement_df["Amount"].clip(lower=0).sum()
-    total_expenses = expense_df["Amount"].sum()
+    total_income = income_df["Amount"].sum()
+    total_reimbursements = reimbursement_df["Amount"].sum()
+    # Spending is net of money handed back (e.g. a fuel pre-authorisation).
+    # Category figures stay gross; refunds are not income.
+    total_refunds = refund_df["Amount"].sum()
+    total_expenses = expense_df["Amount"].sum() - total_refunds
     total_external_transfer_in = external_transfer_df.loc[
         external_transfer_df["Amount"] > 0, "Amount"
     ].sum()
@@ -98,6 +103,7 @@ def compute_summary(df: pd.DataFrame) -> dict:
         "total_income": total_income,
         "total_reimbursements": total_reimbursements,
         "total_expenses": total_expenses,
+        "total_refunds": total_refunds,
         "total_external_transfer_in": total_external_transfer_in,
         "total_external_transfer_out": total_external_transfer_out,
         "total_investments": total_investments,

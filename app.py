@@ -13,15 +13,16 @@ from analysis.recurring import detect_recurring
 from analysis.summary import compute_summary
 from storage import database as _database
 from storage.database import (
-    get_db_stats, get_owner_names, init_db, load_custom_rules, load_overrides, load_transactions,
+    get_db_stats, get_owner_names, init_db, load_custom_rules, load_hidden_recurring,
+    load_overrides, load_transactions,
 )
 from ui import filters
 from ui.common import empty_state, scope_note
 from ui.i18n import LANGUAGES, current_language, set_language, t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
-    budgets, cash_flow, claims, goals, insights, monthly, overview, recurring, review, tax,
-    weekly,
+    budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, kwsp, monthly, overview, recurring,
+    review, savings, tax, weekly, zakat,
 )
 from ui.theme import apply_theme, page_header
 
@@ -61,7 +62,7 @@ def load_processed(version):
 def cached_recurring(version, _frame):
     # The leading underscore stops Streamlit hashing the whole frame; the DB
     # version is the cache key.
-    return detect_recurring(_frame)
+    return detect_recurring(_frame, exclude=load_hidden_recurring())
 
 
 data_version = _data_version()
@@ -86,14 +87,21 @@ def _needs_data():
 HERO = {
     "page_home": ("sec_home", "🏠"),
     "page_overview": ("sec_dashboard", "📊"),
+    "page_income": ("sec_dashboard", "💰"),
+    "page_expenses": ("sec_dashboard", "🛒"),
+    "page_savings": ("sec_dashboard", "🐷"),
+    "page_investments": ("sec_dashboard", "🌱"),
+    "page_kwsp": ("sec_dashboard", "🏦"),
     "page_cash_flow": ("sec_dashboard", "💸"),
     "page_weekly": ("sec_dashboard", "🗓️"),
     "page_monthly": ("sec_dashboard", "📈"),
+    "page_cost": ("sec_dashboard", "🧺"),
     "page_budgets": ("sec_planning", "🎯"),
     "page_goals": ("sec_planning", "🏁"),
     "page_insights": ("sec_planning", "💡"),
     "page_recurring": ("sec_planning", "🔁"),
     "page_tax": ("sec_admin", "🧾"),
+    "page_zakat": ("sec_admin", "🕌"),
     "page_claims": ("sec_admin", "💼"),
     "page_review": ("sec_data", "✏️"),
     "page_import": ("sec_data", "📥"),
@@ -146,12 +154,23 @@ PAGE_SPECS = [
     ("home", "sec_home", "page_home", ":material/home:", _home),
     ("overview", "sec_dashboard", "page_overview", ":material/table_chart:", _page(
         "page_overview", lambda: overview.render(df=view["df"], summary=view["summary"]), True)),
+    ("income", "sec_dashboard", "page_income", ":material/payments:", _page(
+        "page_income", lambda: income.render(clean_df=clean_df))),
+    ("expenses", "sec_dashboard", "page_expenses", ":material/shopping_cart:", _page(
+        "page_expenses", lambda: expenses.render(clean_df=clean_df))),
+    ("savings", "sec_dashboard", "page_savings", ":material/account_balance:", _page(
+        "page_savings", lambda: savings.render(clean_df=clean_df))),
+    ("investments", "sec_dashboard", "page_investments", ":material/trending_up:", _page(
+        "page_investments", lambda: investments.render(clean_df=clean_df))),
+    ("kwsp", "sec_dashboard", "page_kwsp", ":material/elderly:", _simple("page_kwsp", kwsp.render)),
     ("cash-flow", "sec_dashboard", "page_cash_flow", ":material/account_tree:", _page(
         "page_cash_flow", lambda: cash_flow.render(summary=view["summary"]), True)),
     ("weekly", "sec_dashboard", "page_weekly", ":material/date_range:", _page(
         "page_weekly", lambda: weekly.render(df=view["df"], has_dates=view["df"]["Date"].notna().any()), True)),
     ("monthly", "sec_dashboard", "page_monthly", ":material/monitoring:", _page(
         "page_monthly", lambda: monthly.render(clean_df=clean_df))),
+    ("cost-of-living", "sec_dashboard", "page_cost", ":material/local_gas_station:", _page(
+        "page_cost", lambda: cost_of_living.render(clean_df=clean_df))),
     ("budgets", "sec_planning", "page_budgets", ":material/savings:", _page(
         "page_budgets", lambda: budgets.render(clean_df=clean_df, df=view["df"], summary=view["summary"]), True)),
     ("goals", "sec_planning", "page_goals", ":material/flag:", _page(
@@ -163,6 +182,8 @@ PAGE_SPECS = [
             cached_recurring=cached_recurring, clean_df=clean_df, data_version=data_version))),
     ("tax", "sec_admin", "page_tax", ":material/receipt_long:", _page(
         "page_tax", lambda: tax.render(clean_df=clean_df))),
+    ("zakat", "sec_admin", "page_zakat", ":material/volunteer_activism:", _page(
+        "page_zakat", lambda: zakat.render(clean_df=clean_df))),
     ("claims", "sec_admin", "page_claims", ":material/work:", _page(
         "page_claims", lambda: claims.render(clean_df=clean_df))),
     ("review", "sec_data", "page_review", ":material/edit_note:", _page(

@@ -101,6 +101,18 @@ def render(*, summary):
             hide_index=True,
             column_config={"Date": st.column_config.DateColumn("Date", format="DD/MM/YYYY")},
         )
+    haji = other_internal_df[other_internal_df["Category"] == "Tabung Haji"]
+    if not haji.empty:
+        taken = haji[haji["Amount"] > 0]
+        st.metric("Taken from Tabung Haji", f"RM {taken['Amount'].sum():,.2f}",
+                  help="Your own savings coming back, so it is not counted as income. Follows the sidebar filters.")
+        with st.expander("Tabung Haji by month"):
+            by_month = taken.groupby(taken["Date"].dt.to_period("M"))["Amount"].agg(["size", "sum"])
+            by_month.index = by_month.index.strftime("%b %Y")
+            st.dataframe(
+                by_month.rename_axis("Month").rename(columns={"size": "Times", "sum": "Taken (RM)"}).round(2),
+                width="stretch",
+            )
     if not other_internal_df.empty:
         with st.expander("Other own-account allocations (Toll, Insurance, Booster, etc.)"):
             st.caption("These are detected account movements, not confirmed purchases. They are excluded from living expenses and shown separately.")
@@ -136,6 +148,8 @@ def render(*, summary):
     if total_income > 0:
         srcs.append(0); tgts.append(1)
         vals.append(float(total_income)); lcolors.append("rgba(0,227,150,0.35)")
+    add_inflow("Withdrawn from Investments", -total_investments, "#00cec9")
+    add_inflow("Refunds", summary["total_refunds"], "#74b9ff")
     add_inflow("Expense Reimbursements", total_reimbursements, "#74b9ff")
     add_inflow("Other Transfers In", total_external_transfer_in, "#74b9ff")
     add_inflow("Tabung Withdrawal (Own Funds)", total_savings_out, "#feb019")
@@ -209,6 +223,8 @@ def render(*, summary):
         wf_y = [total_income]
         wf_m = ["absolute"]
         for label, amount in [
+            ("Withdrawn from investments", -total_investments),
+            ("Refunds", summary["total_refunds"]),
             ("Reimbursements", total_reimbursements),
             ("Other transfers in", total_external_transfer_in),
             ("Tabung withdrawals", total_savings_out),
@@ -285,7 +301,7 @@ def render(*, summary):
         if not cat_summary.empty:
             ranked = cat_summary.sort_values("Amount", ascending=True)
             pct = (
-                (ranked["Amount"] / total_expenses * 100).round(1)
+                (ranked["Amount"] / ranked["Amount"].sum() * 100).round(1)
                 if total_expenses > 0 else [0] * len(ranked)
             )
             fig_bar = go.Figure(go.Bar(

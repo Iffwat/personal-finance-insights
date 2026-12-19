@@ -23,8 +23,9 @@ def render(*, clean_df):
     reim_m = (mdf[mdf["Type"] == "Reimbursement"]
               .groupby(["year", "month"])["Amount"].sum()
               .reset_index().rename(columns={"Amount": "Reimbursements"}))
-    exp_m = (mdf[mdf["Type"] == "Expense"].copy()
-             .assign(Amount=lambda x: x["Amount"].abs())
+    # Refunds are positive, so flipping the sign nets them off spending.
+    exp_m = (mdf[mdf["Type"].isin(["Expense", "Refund"])].copy()
+             .assign(Amount=lambda x: -x["Amount"])
              .groupby(["year", "month"])["Amount"].sum()
              .reset_index().rename(columns={"Amount": "Expense"}))
     ext_in_m = (mdf[(mdf["Type"] == "External Transfer") & (mdf["Amount"] > 0)]
@@ -35,7 +36,7 @@ def render(*, clean_df):
                  .groupby(["year", "month"])["Amount"].sum()
                  .reset_index().rename(columns={"Amount": "TransfersOut"}))
     inv_m = (mdf[mdf["Type"] == "Investment"].copy()
-             .assign(Amount=lambda x: x["Amount"].abs())
+             .assign(Amount=lambda x: -x["Amount"])
              .groupby(["year", "month"])["Amount"].sum()
              .reset_index().rename(columns={"Amount": "Investments"}))
     tabung_m = (mdf[(mdf["Type"] == "Internal Transfer") & (mdf["Category"].isin(["Savings / Tabung", "Tabung Withdrawal"]))]

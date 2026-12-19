@@ -6,6 +6,7 @@ committed; bank statements and transaction records remain local to the user.
 from collections import Counter, namedtuple
 from pathlib import Path
 import hashlib
+import json
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -526,6 +527,19 @@ def set_setting(key, value):
             """,
             (str(key), None if value is None else str(value)),
         )
+
+
+def load_hidden_recurring():
+    """Merchants removed from the Recurring page."""
+    try:
+        names = json.loads(get_setting("recurring_hidden", "[]") or "[]")
+    except ValueError:
+        return []
+    return [str(n) for n in names] if isinstance(names, list) else []
+
+
+def set_hidden_recurring(names):
+    set_setting("recurring_hidden", json.dumps(sorted(set(names))))
 
 
 def get_owner_names():

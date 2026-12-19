@@ -153,7 +153,7 @@ ALLOCATION_CATEGORIES = [
 ]
 TRANSACTION_TYPES = [
     "Income", "Expense", "Internal Transfer", "External Transfer",
-    "Investment", "Reimbursement",
+    "Investment", "Reimbursement", "Refund",
 ]
 
 
