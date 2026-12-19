@@ -53,9 +53,11 @@ def reimbursement_payments(df, table):
     paid = table[table["Status"] == "Paid"]
     linked = paid.groupby("paid_by")["Amount"].sum()
     count = paid.groupby("paid_by").size()
-    pay["Linked"] = pay["tx_hash"].map(linked).fillna(0.0).round(2)
+    # With no paid claims these lookups are empty, and pandas 3.1 types them as
+    # text, so convert to numbers before doing arithmetic.
+    pay["Linked"] = pd.to_numeric(pay["tx_hash"].map(linked)).astype(float).fillna(0.0).round(2)
     pay["Unmatched"] = (pay["Amount"] - pay["Linked"]).round(2)
-    pay["Claims"] = pay["tx_hash"].map(count).fillna(0).astype(int)
+    pay["Claims"] = pd.to_numeric(pay["tx_hash"].map(count)).astype(float).fillna(0).astype(int)
     return pay[columns].sort_values("Date").reset_index(drop=True)
 
 
