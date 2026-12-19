@@ -8,14 +8,14 @@ from analysis.insights import (
     monthly_net, new_merchants, unusual_transactions,
 )
 from analysis.report import build_monthly_report
-from storage.database import load_budgets
+from storage.database import load_budgets, load_hidden_recurring
 
 
 @st.cache_data(show_spinner="Building report...", max_entries=12)
 def _report_pdf(data_version, year, month, _clean_df):
     # data_version changes whenever the database (transactions or budgets)
     # changes, so it is a sufficient cache key.
-    return build_monthly_report(_clean_df, year, month, load_budgets())
+    return build_monthly_report(_clean_df, year, month, load_budgets(), load_hidden_recurring())
 
 
 def render(*, clean_df, data_version):

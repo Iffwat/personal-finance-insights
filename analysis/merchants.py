@@ -10,7 +10,7 @@ import pandas as pd
 
 _CHANNEL_PREFIX = re.compile(
     r"^(?:"
-    r"sale debit|payment via mydebit|pre-auth (?:debit|refund|mydebit)|"
+    r"rev preauth mydebit|sale debit|payment via mydebit|pre-auth (?:debit|refund|mydebit)|"
     r"pymt from a/c|fpx payment fr a/|ibk fund tfr (?:fr|to) a/c|"
     r"transfer (?:from|to) a/c|fund transfer (?:from|to) a/c?|"
     r"interbank giro|instant transfer|debit advice"

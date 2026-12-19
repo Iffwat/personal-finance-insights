@@ -50,7 +50,8 @@ def render(*, df, summary):
     with col1:
         st.subheader("Income vs Expenses")
         s = (
-            df[df["Type"].isin(["Income", "Expense"])]
+            df[df["Type"].isin(["Income", "Expense", "Refund"])]
+            .replace({"Type": {"Refund": "Expense"}})
             .groupby("Type")["Amount"].sum().reset_index()
         )
         s.loc[s["Type"] == "Expense", "Amount"] = s.loc[

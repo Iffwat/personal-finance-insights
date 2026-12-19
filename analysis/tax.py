@@ -15,7 +15,7 @@ from analysis.processor import matches_keyword
 
 RELIEFS_PATH = Path(__file__).with_name("tax_reliefs.json")
 # Money that never leaves the user's own accounts can't be a relief.
-EXCLUDED_TYPES = ("Internal Transfer", "Income", "Reimbursement")
+EXCLUDED_TYPES = ("Internal Transfer", "Income", "Reimbursement", "Refund")
 
 
 def load_reliefs(path=RELIEFS_PATH):

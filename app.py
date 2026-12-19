@@ -13,14 +13,15 @@ from analysis.recurring import detect_recurring
 from analysis.summary import compute_summary
 from storage import database as _database
 from storage.database import (
-    get_db_stats, get_owner_names, init_db, load_custom_rules, load_overrides, load_transactions,
+    get_db_stats, get_owner_names, init_db, load_custom_rules, load_hidden_recurring,
+    load_overrides, load_transactions,
 )
 from ui import filters
 from ui.common import empty_state, scope_note
 from ui.i18n import LANGUAGES, current_language, set_language, t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
-    budgets, cash_flow, claims, goals, insights, monthly, overview, recurring, review, tax,
+    budgets, cash_flow, claims, cost_of_living, goals, insights, monthly, overview, recurring, review, tax,
     weekly,
 )
 from ui.theme import apply_theme, page_header
@@ -61,7 +62,7 @@ def load_processed(version):
 def cached_recurring(version, _frame):
     # The leading underscore stops Streamlit hashing the whole frame; the DB
     # version is the cache key.
-    return detect_recurring(_frame)
+    return detect_recurring(_frame, exclude=load_hidden_recurring())
 
 
 data_version = _data_version()
@@ -89,6 +90,7 @@ HERO = {
     "page_cash_flow": ("sec_dashboard", "💸"),
     "page_weekly": ("sec_dashboard", "🗓️"),
     "page_monthly": ("sec_dashboard", "📈"),
+    "page_cost": ("sec_dashboard", "🧺"),
     "page_budgets": ("sec_planning", "🎯"),
     "page_goals": ("sec_planning", "🏁"),
     "page_insights": ("sec_planning", "💡"),
@@ -152,6 +154,8 @@ PAGE_SPECS = [
         "page_weekly", lambda: weekly.render(df=view["df"], has_dates=view["df"]["Date"].notna().any()), True)),
     ("monthly", "sec_dashboard", "page_monthly", ":material/monitoring:", _page(
         "page_monthly", lambda: monthly.render(clean_df=clean_df))),
+    ("cost-of-living", "sec_dashboard", "page_cost", ":material/local_gas_station:", _page(
+        "page_cost", lambda: cost_of_living.render(clean_df=clean_df))),
     ("budgets", "sec_planning", "page_budgets", ":material/savings:", _page(
         "page_budgets", lambda: budgets.render(clean_df=clean_df, df=view["df"], summary=view["summary"]), True)),
     ("goals", "sec_planning", "page_goals", ":material/flag:", _page(

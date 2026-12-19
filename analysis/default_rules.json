@@ -2,6 +2,15 @@
   "_comment": "Default categorization rules, checked in order; the first match wins. Rules with priority=true (own Tabung/Booster accounts) run first, then the own-account owner-name check, then your own rules from the app's Rules editor, then the remaining rules here. A keyword matches as a whole word unless it starts or ends with punctuation/space; prefix it with 're:' to use a regular expression.",
   "rules": [
     {
+      "category": "Refund",
+      "keywords": [
+        "pre-auth refund",
+        "rev preauth mydebit"
+      ],
+      "type": "Refund",
+      "priority": true
+    },
+    {
       "category": "Tabung Withdrawal",
       "keywords": [
         "wtdrw future",

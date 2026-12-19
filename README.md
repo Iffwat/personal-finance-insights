@@ -8,7 +8,8 @@ A powerful, interactive web application built with **Streamlit** to automaticall
 
 - **Statement import**: **Maybank** PDFs (auto-detected, including password-protected files), a generic PDF table reader, and **CSV / Excel / OFX / QFX** exports from banks and e-wallets. Duplicate rows across statements are skipped and running balances are reconciled on import.
 - **Categorization you control**: editable default rules (`analysis/default_rules.json`), your own rules, per-transaction overrides, and a queue of uncategorised merchants ranked by spend with suggestions from your own history.
-- **Insights**: recurring payments and price changes, unusual transactions and category spikes, a month-end forecast, cash runway, budgets with month-end projections, and savings goals linked to Future/Tabung.
+- **Cost of Living**: fuel, toll, parking, transport, bills, groceries and more for any month, compared with your other months, with a month-by-month chart and the transactions behind each figure. Refunds are netted off and work claims are left out.
+- **Insights**: recurring payments and price changes (remove rows that only repeat by coincidence, and restore them later), unusual transactions and category spikes, a month-end forecast, cash runway, budgets with month-end projections, and savings goals linked to Future/Tabung.
 - **Tax relief (LHDN)**: spending that may qualify for Malaysian income tax reliefs (lifestyle, sports, medical, education, SSPN, PRS, insurance, EV charging, childcare and more) is suggested from its description. You confirm each item and note whether you kept the receipt; confirmed spending is totalled per relief, capped at its limit, and can be downloaded as CSV for e-Filing. Limits and keywords live in `analysis/tax_reliefs.json` (YA 2026 values). This is a checklist, not tax advice: check LHDN's current rules before filing.
 - **Work claims**: mark expenses your employer will repay, then link each reimbursement to the claims it paid. The app suggests the set of unpaid claims that adds up exactly, and shows what you are still owed and how long it has been waiting. Claimed expenses are left out of the tax relief totals.
 - **Exports**: CSV/Excel of transactions and a monthly **PDF report**.
@@ -106,6 +107,7 @@ The analyzer separates transaction direction from the financial meaning of a tra
 - **Income**: salary and other earned income.
 - **Reimbursements**: claim repayments are shown separately and are not treated as salary.
 - **Actual expenses**: purchases, bills and merchant payments.
+- **Refunds**: pre-authorisation refunds (e.g. fuel pumps) are a separate type. They are not income; total spending and Cost of Living are net of them, while per-category figures elsewhere are before refunds.
 - **Internal transfers**: movements between accounts owned by the user. Transfers labelled `FUND Future` / `WTDRW Future` are recognised as deposits to and withdrawals from the Future (Tabung) holding account. These are excluded from income and expenses.
 - **Other own-account allocations**: own-name transfers with memos such as Toll, Insurance or Game are shown separately from purchases.
 - **Investments**: ASB/ASNB allocations are tracked separately from living expenses.

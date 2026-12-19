@@ -44,7 +44,7 @@ def seed():
     database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
-PAGES = ["home", "overview", "cash-flow", "weekly", "monthly", "budgets", "goals",
+PAGES = ["home", "overview", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals",
          "insights", "recurring", "tax", "claims", "review", "import", "manage"]
 
 
@@ -107,6 +107,21 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(tax.metric[0].value, "RM 600.00")
         self.assertEqual(tax.metric[1].value, "1")  # Coursera, waiting for review
         self.assertEqual(goto(app, "claims").metric[0].value, "RM 62.40")
+
+    def test_remove_and_restore_recurring_rows(self):
+        seed()
+        app = goto(self.run_app(), "recurring")
+        merchant = app.dataframe[0].value["Merchant"].iloc[0]
+        database.set_hidden_recurring([merchant])
+        app.run()
+        self.assert_ok(app)
+        self.assertEqual(app.metric[0].value, "3")
+        self.assertNotIn(merchant, list(app.dataframe[0].value["Merchant"]))
+        app.multiselect(key="rec_restore").set_value([merchant]).run()
+        app.button(key="rec_restore_btn").click().run()
+        self.assert_ok(app)
+        self.assertEqual(app.metric[0].value, "4")
+        self.assertEqual(database.load_hidden_recurring(), [])
 
     def test_link_reimbursement_to_claims(self):
         seed()

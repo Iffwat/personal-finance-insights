@@ -28,7 +28,7 @@ class KeywordMatchingTests(unittest.TestCase):
         self.assertEqual(rules, RULES)
         self.assertTrue(all(r["keywords"] and r["category"] for r in rules))
         self.assertEqual([r["category"] for r in rules if r["priority"]],
-                         ["Tabung Withdrawal", "Savings / Tabung", "Other Internal Transfer"])
+                         ["Refund", "Tabung Withdrawal", "Savings / Tabung", "Other Internal Transfer"])
 
     def test_previously_misclassified_merchants(self):
         self.assertEqual(

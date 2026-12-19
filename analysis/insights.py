@@ -119,10 +119,14 @@ def month_forecast(df, year=None, month=None, as_of=None, complete_slack_days=2)
     fraction = max(elapsed / days, 1 / days)
 
     def money_out(frame):
-        return -frame.loc[frame["Type"].isin(OUTFLOW_TYPES) & (frame["Amount"] < 0), "Amount"].sum()
+        out = -frame.loc[frame["Type"].isin(OUTFLOW_TYPES) & (frame["Amount"] < 0), "Amount"].sum()
+        back = (frame["Type"] == "Refund") | ((frame["Type"] == "Investment") & (frame["Amount"] > 0))
+        return out - frame.loc[back, "Amount"].sum()
 
     def money_in(frame):
-        return frame.loc[frame["Type"].isin(INFLOW_TYPES) & (frame["Amount"] > 0), "Amount"].sum()
+        # Income or a reimbursement paid back out reduces money in.
+        counted = (frame["Amount"] > 0) | frame["Type"].isin(("Income", "Reimbursement"))
+        return frame.loc[frame["Type"].isin(INFLOW_TYPES) & counted, "Amount"].sum()
 
     spent = money_out(in_month)
     income = money_in(in_month)
@@ -149,7 +153,7 @@ def monthly_net(df):
     if data.empty:
         return pd.Series(dtype=float)
     data = data.assign(Month=data["Date"].dt.to_period("M"))
-    moving = data[data["Type"].isin(set(INFLOW_TYPES) | set(OUTFLOW_TYPES))]
+    moving = data[data["Type"].isin(set(INFLOW_TYPES) | set(OUTFLOW_TYPES) | {"Refund"})]
     return moving.groupby("Month")["Amount"].sum().astype(float)
 
 

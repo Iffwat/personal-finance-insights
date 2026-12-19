@@ -34,12 +34,13 @@ def _cadence(median_days):
     return None, None
 
 
-def detect_recurring(df, min_months=3, max_amount_variation=0.25):
+def detect_recurring(df, min_months=3, max_amount_variation=0.25, exclude=()):
     """Return one row per recurring merchant, most expensive per month first.
 
     Price changes are only meaningful when ``Fixed Price`` is True.
     ``max_amount_variation`` is the largest allowed median absolute deviation
-    of the amount, relative to the median amount (0.25 = 25%).
+    of the amount, relative to the median amount (0.25 = 25%). Merchants in
+    ``exclude`` (ones you removed as coincidences) are left out.
     """
     if df is None or df.empty:
         return pd.DataFrame(columns=COLUMNS)
@@ -53,7 +54,7 @@ def detect_recurring(df, min_months=3, max_amount_variation=0.25):
 
     results = []
     for merchant, group in out.groupby("Merchant"):
-        if not merchant:
+        if not merchant or merchant in exclude:
             continue
         group = group.sort_values("Date")
         months = group["Date"].dt.to_period("M").nunique()
