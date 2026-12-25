@@ -164,6 +164,18 @@ class AppSmokeTests(unittest.TestCase):
         self.assert_ok(app)
         self.assertEqual(database.load_plans(), [])
 
+    def test_salary_cycle_option(self):
+        seed()
+        app = goto(self.run_app(), "budgets")
+        app.radio(key="pay_cycle_mode").set_value("salary").run()
+        self.assert_ok(app)
+        self.assertTrue(any("05 May to 04 Jun 2026" in m.value for m in app.markdown))
+        for page, heading in (("home", app.subheader), ("insights", None)):
+            goto(app, page)
+            self.assert_ok(app)
+            texts = [e.value for e in (app.subheader if page == "home" else app.markdown)]
+            self.assertTrue(any("to 04 Jun 2026" in v for v in texts), page)
+
     def test_search_box_accepts_regex_characters(self):
         seed()
         app = goto(self.run_app(), "overview")

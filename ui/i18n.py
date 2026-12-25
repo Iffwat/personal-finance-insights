@@ -86,6 +86,8 @@ STRINGS = {
     "home_net_sub_projected": "If spending continues at this pace",
     "home_projected": "Projected month end",
     "home_complete": "Month total",
+    "home_projected_cycle": "Projected cycle end",
+    "home_complete_cycle": "Cycle total",
     "home_budgets": "Budgets",
     "home_budgets_ok": "All categories within budget.",
     "home_budgets_none": "No budgets set yet.",

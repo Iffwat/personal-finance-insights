@@ -67,7 +67,30 @@ def month_status(expense_df, budgets, year, month, as_of=None):
         elapsed_days = days_in_month
     fraction = max(min(elapsed_days / days_in_month, 1.0), 1 / days_in_month)
 
-    spent = month_rows.groupby("Category")["Amount"].sum() if not month_rows.empty else pd.Series(dtype=float)
+    result = _status(month_rows, budgets, fraction)
+    result.attrs["as_of"] = as_of
+    return result
+
+
+def cycle_status(expense_df, budgets, start, end, as_of):
+    """Spending vs target for one salary cycle, projected to its last day."""
+    rows = expense_df[(expense_df["Date"] >= start) & (expense_df["Date"] < end + pd.Timedelta(days=1))]
+    result = _status(rows, budgets, elapsed_fraction(start, end, as_of))
+    result.attrs["as_of"] = as_of
+    return result
+
+
+def elapsed_fraction(start, end, as_of):
+    """Share of the period from ``start`` to ``end`` that the data covers."""
+    days = (end - start).days + 1
+    elapsed = (as_of.normalize() - start).days + 1
+    if days - elapsed <= COMPLETE_MONTH_SLACK_DAYS:
+        elapsed = days
+    return max(min(elapsed / days, 1.0), 1 / days)
+
+
+def _status(period_rows, budgets, fraction):
+    spent = period_rows.groupby("Category")["Amount"].sum() if not period_rows.empty else pd.Series(dtype=float)
     categories = sorted(set(spent.index) | {c for c, v in budgets.items() if v > 0})
     rows = []
     for cat in categories:
@@ -92,5 +115,4 @@ def month_status(expense_df, budgets, year, month, as_of=None):
         })
     result = pd.DataFrame(rows, columns=STATUS_COLUMNS)
     result.attrs["fraction_elapsed"] = fraction
-    result.attrs["as_of"] = as_of
     return result

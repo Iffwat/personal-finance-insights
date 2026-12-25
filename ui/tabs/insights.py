@@ -4,11 +4,12 @@ import calendar as _cal
 import streamlit as st
 
 from analysis.insights import (
-    cash_runway, category_spikes, latest_balance, month_forecast,
+    cash_runway, category_spikes, latest_balance,
     monthly_net, new_merchants, unusual_transactions,
 )
 from analysis.report import build_monthly_report
 from storage.database import load_budgets, load_hidden_recurring
+from ui.period import current_forecast, cycle_note, period_label
 
 
 @st.cache_data(show_spinner="Building report...", max_entries=12)
@@ -37,15 +38,17 @@ def render(*, clean_df, data_version):
         )
 
     # ── Month-end forecast ───────────────────────────────────────────────────
-    forecast = month_forecast(clean_df)
+    forecast = current_forecast(clean_df)
     if forecast:
-        label = f"{_cal.month_name[forecast['month']]} {forecast['year']}"
-        st.markdown(f"### {label}: forecast")
+        unit = "cycle" if "start" in forecast else "month"
+        st.markdown(f"### {period_label(forecast)}: forecast")
+        if unit == "cycle":
+            st.caption(cycle_note(forecast))
         complete = forecast["fraction"] >= 1.0
         st.caption(
             f"Data up to {forecast['as_of']:%d %b %Y}"
-            + (" (complete month)." if complete else
-               f" ({forecast['fraction'] * 100:.0f}% of the month). Money out is projected "
+            + (f" (complete {unit})." if complete else
+               f" ({forecast['fraction'] * 100:.0f}% of the {unit}). Money out is projected "
                "at the pace so far.")
             + " Same definitions as the Overview surplus: own-account moves are excluded."
         )
@@ -60,7 +63,7 @@ def render(*, clean_df, data_version):
         )
         if forecast["income"] == 0 and forecast["expected_income"] > 0:
             st.caption(
-                f"No money in yet this month; using your earlier average of "
+                f"No money in yet this {unit}; using your earlier average of "
                 f"RM {forecast['expected_income']:,.2f}."
             )
 
