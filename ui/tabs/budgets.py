@@ -1,10 +1,10 @@
 """Budgets & Targets tab."""
-import calendar as _cal
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from analysis.budgets import STATUS_AT_RISK, STATUS_OVER, month_status, months_in_period, period_comparison
+from analysis.budgets import STATUS_AT_RISK, STATUS_OVER, cycle_status, month_status, months_in_period, period_comparison
+from ui.period import choose_period, current_forecast, cycle_note, period_label
 from ui.theme import DARK, THEME
 
 
@@ -40,19 +40,25 @@ def render(*, clean_df, df, summary):
 
     with col_r:
         # ── This month: progress and month-end projection ────────────────────
+        choose_period(clean_df)
         latest = clean_df[clean_df["Type"] == "Expense"]["Date"].max()
         if pd.notna(latest) and any(v > 0 for v in budgets.values()):
             all_expenses = clean_df[clean_df["Type"] == "Expense"].copy()
             all_expenses["Amount"] = all_expenses["Amount"].abs()
-            status = month_status(all_expenses, budgets, latest.year, latest.month)
-            st.markdown(
-                f"### {_cal.month_name[latest.month]} {latest.year}: progress"
-            )
+            forecast = current_forecast(clean_df)
+            if "start" in forecast:
+                unit, as_of = "cycle", forecast["as_of"]
+                status = cycle_status(all_expenses, budgets, forecast["start"], forecast["end"], as_of)
+                st.caption(cycle_note(forecast))
+            else:
+                unit, as_of = "month", latest
+                status = month_status(all_expenses, budgets, latest.year, latest.month)
+            st.markdown(f"### {period_label(forecast) if unit == 'cycle' else f'{latest:%B %Y}'}: progress")
             pct = status.attrs["fraction_elapsed"] * 100
             st.caption(
-                f"Data up to {latest:%d %b %Y} ({pct:.0f}% of the month). "
-                "Projected = spending so far scaled to the full month. "
-                "Uses your latest month regardless of the sidebar filters."
+                f"Data up to {as_of:%d %b %Y} ({pct:.0f}% of the {unit}). "
+                f"Projected = spending so far scaled to the full {unit}. "
+                f"Uses your latest {unit} regardless of the sidebar filters."
             )
             for _, row in status[status["Status"] == STATUS_OVER].iterrows():
                 st.error(

@@ -203,10 +203,25 @@ def _migration_3_tax_and_claims(conn):
     )
 
 
+def _migration_4_money_plans(conn):
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS money_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            total REAL NOT NULL,
+            items TEXT NOT NULL DEFAULT '[]',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+
+
 MIGRATIONS = [
     _migration_1_base_schema,
     _migration_2_savings_goals,
     _migration_3_tax_and_claims,
+    _migration_4_money_plans,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 _initialized_paths = set()
@@ -651,6 +666,7 @@ BACKUP_DIR_NAME = "backups"
 USER_TABLES = [
     "transactions", "statements", "budgets", "category_overrides",
     "settings", "custom_rules", "savings_goals", "tax_tags", "claims",
+    "money_plans",
 ]
 
 
@@ -729,7 +745,7 @@ def restore_backup(data):
 
 
 def delete_all_data():
-    """Erase every statement, transaction, rule, budget, goal and setting.
+    """Erase every statement, transaction, rule, budget, goal, plan and setting.
 
     A safety copy is written to the backups/ folder first. Returns its path.
     """
@@ -800,6 +816,39 @@ def delete_goal(goal_id):
     init_db()
     with _connect() as conn:
         conn.execute("DELETE FROM savings_goals WHERE id = ?", (int(goal_id),))
+
+
+# ── Money plans ──────────────────────────────────────────────────────────────
+def load_plans():
+    """Return plans, newest first, each with its list of items."""
+    init_db()
+    with _connect() as conn:
+        rows = conn.execute("SELECT id, name, total, items FROM money_plans ORDER BY id DESC").fetchall()
+    return [{**dict(row), "items": json.loads(row["items"])} for row in rows]
+
+
+def save_plan(name, total, items, plan_id=None):
+    """Create a plan, or update it when ``plan_id`` is given. Returns its id."""
+    name = str(name or "").strip()
+    if not name:
+        raise ValueError("A plan needs a name.")
+    if float(total) <= 0:
+        raise ValueError("The amount must be more than zero.")
+    values = (name, float(total), json.dumps(items))
+    init_db()
+    with _connect() as conn:
+        if plan_id is None:
+            cursor = conn.execute("INSERT INTO money_plans (name, total, items) VALUES (?, ?, ?)", values)
+            return int(cursor.lastrowid)
+        conn.execute("UPDATE money_plans SET name = ?, total = ?, items = ? WHERE id = ?",
+                     (*values, int(plan_id)))
+        return int(plan_id)
+
+
+def delete_plan(plan_id):
+    init_db()
+    with _connect() as conn:
+        conn.execute("DELETE FROM money_plans WHERE id = ?", (int(plan_id),))
 
 
 # ── Tax relief tags ──────────────────────────────────────────────────────────

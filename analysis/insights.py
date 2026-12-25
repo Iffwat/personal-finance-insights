@@ -3,6 +3,7 @@ import calendar
 
 import pandas as pd
 
+from analysis.budgets import elapsed_fraction
 from analysis.merchants import merchant_key
 
 SPENDING_TYPES = ("Expense",)
@@ -118,6 +119,28 @@ def month_forecast(df, year=None, month=None, as_of=None, complete_slack_days=2)
         elapsed = days
     fraction = max(elapsed / days, 1 / days)
 
+    earlier = data[data["Date"] < pd.Timestamp(year, month, 1)]
+    months_before = earlier["Date"].dt.to_period("M").nunique()
+    return {"year": year, "month": month, "as_of": as_of, "fraction": fraction,
+            **_totals(in_month, earlier, months_before, fraction)}
+
+
+def cycle_forecast(df, cycles):
+    """``month_forecast`` for the latest of the salary ``cycles``."""
+    data = df.dropna(subset=["Date"])
+    if data.empty or not cycles:
+        return None
+    current = cycles[-1]
+    as_of = data["Date"].max()
+    in_cycle = data[data["Date"] >= current["start"]]
+    earlier = data[data["Date"] < current["start"]]
+    before = sum(bool(((earlier["Date"] >= c["start"]) & (earlier["Date"] < c["end"] + pd.Timedelta(days=1))).any())
+                 for c in cycles[:-1])
+    fraction = elapsed_fraction(current["start"], current["end"], as_of)
+    return {**current, "as_of": as_of, "fraction": fraction, **_totals(in_cycle, earlier, before, fraction)}
+
+
+def _totals(period, earlier, periods_before, fraction):
     def money_out(frame):
         out = -frame.loc[frame["Type"].isin(OUTFLOW_TYPES) & (frame["Amount"] < 0), "Amount"].sum()
         back = (frame["Type"] == "Refund") | ((frame["Type"] == "Investment") & (frame["Amount"] > 0))
@@ -128,17 +151,13 @@ def month_forecast(df, year=None, month=None, as_of=None, complete_slack_days=2)
         counted = (frame["Amount"] > 0) | frame["Type"].isin(("Income", "Reimbursement"))
         return frame.loc[frame["Type"].isin(INFLOW_TYPES) & counted, "Amount"].sum()
 
-    spent = money_out(in_month)
-    income = money_in(in_month)
-
-    earlier = data[data["Date"] < pd.Timestamp(year, month, 1)]
-    months_before = earlier["Date"].dt.to_period("M").nunique()
-    avg_income = money_in(earlier) / months_before if months_before else 0.0
+    spent = money_out(period)
+    income = money_in(period)
+    avg_income = money_in(earlier) / periods_before if periods_before else 0.0
     expected_income = income if income > 0 else avg_income
 
     projected_spend = spent / fraction
     return {
-        "year": year, "month": month, "as_of": as_of, "fraction": fraction,
         "spent": round(float(spent), 2),
         "income": round(float(income), 2),
         "projected_spend": round(float(projected_spend), 2),

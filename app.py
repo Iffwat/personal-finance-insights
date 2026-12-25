@@ -21,7 +21,7 @@ from ui.common import empty_state, scope_note
 from ui.i18n import t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
-    budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, kwsp, monthly, overview, recurring,
+    allocate, budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, kwsp, monthly, overview, recurring,
     review, savings, tax, weekly, zakat,
 )
 from ui.theme import apply_theme, page_header
@@ -98,6 +98,7 @@ HERO = {
     "page_cost": ("sec_dashboard", "🧺"),
     "page_budgets": ("sec_planning", "🎯"),
     "page_goals": ("sec_planning", "🏁"),
+    "page_allocate": ("sec_planning", "🧮"),
     "page_insights": ("sec_planning", "💡"),
     "page_recurring": ("sec_planning", "🔁"),
     "page_tax": ("sec_admin", "🧾"),
@@ -175,6 +176,7 @@ PAGE_SPECS = [
         "page_budgets", lambda: budgets.render(clean_df=clean_df, df=view["df"], summary=view["summary"]), True)),
     ("goals", "sec_planning", "page_goals", ":material/flag:", _page(
         "page_goals", lambda: goals.render(clean_df=clean_df))),
+    ("allocate", "sec_planning", "page_allocate", ":material/pie_chart:", _simple("page_allocate", lambda: allocate.render(clean_df=clean_df))),
     ("insights", "sec_planning", "page_insights", ":material/insights:", _page(
         "page_insights", lambda: insights.render(clean_df=clean_df, data_version=data_version))),
     ("recurring", "sec_planning", "page_recurring", ":material/event_repeat:", _page(

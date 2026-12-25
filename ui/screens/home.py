@@ -1,16 +1,15 @@
 """Home: one screen answering "how am I doing this month?"."""
-import calendar as _cal
-
 import pandas as pd
 import streamlit as st
 
-from analysis.budgets import STATUS_AT_RISK, STATUS_OVER, month_status
+from analysis.budgets import STATUS_AT_RISK, STATUS_OVER, cycle_status, month_status
 from analysis.claims import claim_table, claims_overview, reimbursement_payments
-from analysis.insights import goal_progress, month_forecast
+from analysis.insights import goal_progress
 from analysis.tax import load_reliefs, relief_summary, tax_candidates, tax_years
 from storage.database import load_budgets, load_claims, load_goals, load_tax_tags
 from ui.common import rm, scope_note
 from ui.i18n import t
+from ui.period import current_forecast, cycle_note, period_label
 
 BILL_WINDOW_DAYS = 14
 
@@ -49,17 +48,20 @@ def _tile(icon, label, value, css, sub):
 
 
 def _this_month(clean_df, pages):
-    forecast = month_forecast(clean_df)
+    forecast = current_forecast(clean_df)
     if not forecast:
         return
-    st.subheader(f"{_cal.month_name[forecast['month']]} {forecast['year']}")
+    st.subheader(period_label(forecast))
+    if "start" in forecast:
+        st.caption(cycle_note(forecast))
     complete = forecast["fraction"] >= 1
     net = forecast["projected_net"]
+    cycle = "_cycle" if "start" in forecast else ""
     tiles = [
         _tile("💰", t("home_in"), rm(forecast["income"], 0), "positive", t("home_in_sub")),
         _tile("🛒", t("home_out_total") if complete else t("home_out"), rm(forecast["spent"], 0),
               "negative", t("home_out_sub")),
-        _tile("📊", t("home_complete") if complete else t("home_projected"), rm(net, 0),
+        _tile("📊", t("home_complete" + cycle) if complete else t("home_projected" + cycle), rm(net, 0),
               "neutral" if net >= 0 else "negative",
               t("home_net_sub") if complete else t("home_net_sub_projected")),
     ]
@@ -76,7 +78,11 @@ def _budgets(clean_df, pages):
     else:
         expenses["Amount"] = expenses["Amount"].abs()
         latest = expenses["Date"].max()
-        status = month_status(expenses, budgets, latest.year, latest.month)
+        forecast = current_forecast(clean_df)
+        if "start" in forecast:
+            status = cycle_status(expenses, budgets, forecast["start"], forecast["end"], forecast["as_of"])
+        else:
+            status = month_status(expenses, budgets, latest.year, latest.month)
         over = status.loc[status["Status"] == STATUS_OVER, "Category"].tolist()
         risk = status.loc[status["Status"] == STATUS_AT_RISK, "Category"].tolist()
         if over:
