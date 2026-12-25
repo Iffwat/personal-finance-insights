@@ -79,7 +79,7 @@ def _backup():
         "Download backup", backup_bytes(),
         file_name=f"finance-backup-{_dt.date.today():%Y%m%d}.sqlite3",
         mime="application/octet-stream",
-        help="A copy of everything: statements, transactions, rules, budgets, goals, tax tags and claims.",
+        help="A copy of everything: statements, transactions, rules, budgets, goals, money plans, tax tags and claims.",
     )
     st.markdown("**Restore a backup**")
     restore_file = st.file_uploader("Backup file", type=["sqlite3", "db"], key="restore_file",

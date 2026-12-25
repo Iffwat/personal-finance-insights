@@ -44,7 +44,7 @@ def seed():
     database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
-PAGES = ["home", "overview", "income", "expenses", "savings", "investments", "kwsp", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals",
+PAGES = ["home", "overview", "income", "expenses", "savings", "investments", "kwsp", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals", "allocate",
          "insights", "recurring", "tax", "zakat", "claims", "review", "import", "manage"]
 
 
@@ -142,6 +142,27 @@ class AppSmokeTests(unittest.TestCase):
         self.assert_ok(app)
         self.assertEqual(app.metric[0].value, "RM 0.00")
         self.assertEqual(app.metric[2].value, "RM 62.40")
+
+    def test_money_plan_start_save_and_delete(self):
+        app = goto(self.run_app(), "allocate")  # works before any import
+        next(t for t in app.text_input if t.label == "What is this money?").input("Bonus")
+        app.number_input[0].set_value(5000.0)
+        next(b for b in app.button if b.label == "Start plan").click().run()
+        self.assert_ok(app)
+        plan_id = database.load_plans()[0]["id"]
+        database.save_plan("Bonus", 5000, [{"purpose": "Car", "amount": 1500.0, "done": True}], plan_id)
+        app.run()
+        self.assertEqual([m.value for m in app.metric], ["RM 1,500.00", "RM 3,500.00"])
+        app.button(key=f"plan_{plan_id}_save").click().run()
+        self.assert_ok(app)
+        self.assertEqual(database.load_plans()[0]["items"][0]["purpose"], "Car")
+        app.button(key=f"plan_{plan_id}_use").click().run()
+        self.assert_ok(app)
+        self.assertEqual([i["purpose"] for i in database.load_plans()[0]["items"]],
+                         ["Invest", "Other / enjoy"])
+        app.button(key=f"plan_{plan_id}_delete").click().run()
+        self.assert_ok(app)
+        self.assertEqual(database.load_plans(), [])
 
     def test_search_box_accepts_regex_characters(self):
         seed()
