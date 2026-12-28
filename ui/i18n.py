@@ -12,6 +12,7 @@ STRINGS = {
     "sec_admin": "Tax & claims",
     "sec_data": "Data",
     "page_home": "Home",
+    "page_wrapped": "Year Wrapped",
     "page_overview": "Overview",
     "page_income": "Income",
     "page_expenses": "Expenses",
@@ -35,6 +36,7 @@ STRINGS = {
     "page_manage": "Manage data",
     # Page banner subtitles
     "sub_home": "Your money at a glance",
+    "sub_wrapped": "Your year with money, one slide at a time",
     "sub_overview": "Every transaction, by category and type",
     "sub_income": "What you earn, how steady it is and what to do with it",
     "sub_expenses": "What you spent, what changed and where you can cut",

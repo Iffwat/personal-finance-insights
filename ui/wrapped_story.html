@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; font-family: 'Inter', system-ui, sans-serif; color: #fff; }
+
+  .stage {
+      position: relative; overflow: hidden; user-select: none; cursor: pointer; outline: none;
+      width: min(100%, 440px); height: calc(100vh - 8px); margin: 4px auto; border-radius: 28px;
+      background: linear-gradient(160deg, var(--a), var(--b));
+  }
+  .stage:focus-visible { box-shadow: 0 0 0 3px #00c2ff; }
+  .violet   { --a: #7c5cff; --b: #2a1670; }
+  .green    { --a: #00b894; --b: #054b5e; }
+  .coral    { --a: #ff6b6b; --b: #7a1f5c; }
+  .ocean    { --a: #0984e3; --b: #14205e; }
+  .pink     { --a: #e84393; --b: #4b1a7a; }
+  .sunset   { --a: #f39c12; --b: #a82a55; }
+  .midnight { --a: #3b3f8f; --b: #0b0d22; }
+
+  .shape { position: absolute; border-radius: 50%; pointer-events: none; }
+  .s1 { width: 340px; height: 340px; right: -130px; top: -90px; border: 46px solid rgba(255,255,255,.10); }
+  .s2 { width: 230px; height: 230px; left: -100px; bottom: 30px; background: rgba(255,255,255,.09); }
+  .s3 { width: 90px; height: 90px; right: 26px; bottom: 120px; border-radius: 24px;
+        background: rgba(255,255,255,.10); }
+
+  .bars { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; gap: 4px; z-index: 3; }
+  .bars i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.3); overflow: hidden; }
+  .bars i b { display: block; height: 100%; width: 0; background: #fff; }
+  .controls { position: absolute; top: 28px; right: 14px; display: flex; gap: 6px; z-index: 3; }
+  button {
+      font: 600 13px 'Inter', system-ui, sans-serif; color: #fff; cursor: pointer;
+      border: 0; border-radius: 20px; padding: 7px 12px; background: rgba(255,255,255,.18);
+  }
+  button:hover { background: rgba(255,255,255,.32); }
+
+  .slide {
+      position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
+      justify-content: center; gap: 16px; padding: 70px 32px 40px; overflow-y: auto;
+  }
+  .kicker { font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+  h1 { font-size: 34px; font-weight: 900; line-height: 1.08; overflow-wrap: anywhere; }
+  h1.big { font-size: 52px; }
+  .number { font-size: 54px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .text { font-size: 19px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .note { font-size: 14px; line-height: 1.5; opacity: .85; }
+
+  .items { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .items .row { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; }
+  .items .row span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .items .row span:last-child { flex: none; }
+  .items .track { height: 9px; border-radius: 9px; margin-top: 6px; background: rgba(255,255,255,.18); }
+  .items .fill { height: 100%; border-radius: 9px; background: #fff; transform-origin: left; }
+
+  .columns { display: flex; align-items: flex-end; gap: 6px; height: 210px; }
+  .columns div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+                 align-items: center; gap: 6px; height: 100%; font-size: 11px; min-width: 0; }
+  .columns i { display: block; width: 100%; border-radius: 7px 7px 3px 3px; min-height: 3px;
+               background: rgba(255,255,255,.4); transform-origin: bottom; }
+  .columns .top i { background: #fff; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stats div { background: rgba(255,255,255,.15); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+  .stats small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+  .stats strong { display: block; margin-top: 4px; font-size: 16px; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions button { background: #fff; color: #2a1670; padding: 10px 18px; }
+  .actions button + button { background: rgba(255,255,255,.18); color: #fff; }
+
+  .confetti { position: absolute; top: -14px; width: 8px; height: 14px; border-radius: 2px;
+              z-index: 1; pointer-events: none; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stage { transition: --a .6s, --b .6s; }
+    .slide > * { animation: rise .6s cubic-bezier(.2,.8,.3,1.2) backwards; }
+    .slide > *:nth-child(2) { animation-delay: .12s; }
+    .slide > *:nth-child(3) { animation-delay: .26s; }
+    .slide > *:nth-child(4) { animation-delay: .42s; }
+    .slide > *:nth-child(5) { animation-delay: .58s; }
+    .slide > h1.big { animation: pop .8s .3s cubic-bezier(.2,.8,.3,1.3) backwards; }
+    .items li { animation: slide-in .5s ease-out backwards; }
+    .fill { animation: grow-x .9s ease-out backwards; }
+    .columns i { animation: grow-y .8s cubic-bezier(.2,.8,.3,1.1) backwards; }
+    .stats div { animation: pop .5s ease-out backwards; }
+    .s1 { animation: drift 9s ease-in-out infinite; }
+    .s2 { animation: drift 7s ease-in-out infinite reverse; }
+    .s3 { animation: spin 11s linear infinite; }
+    .confetti { animation: fall linear forwards; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(34px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(-30px); } }
+  @keyframes grow-x { from { transform: scaleX(0); } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  @keyframes drift { 50% { transform: translate(-26px, 30px) scale(1.12); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage" tabindex="0" aria-label="Year in review slides">
+  <i class="shape s1"></i><i class="shape s2"></i><i class="shape s3"></i>
+  <div class="bars" id="bars"></div>
+  <div class="controls"><button id="pause" type="button">Pause</button></div>
+  <div class="slide" id="slide" aria-live="polite"></div>
+</div>
+<script>
+(() => {
+  const slides = __SLIDES__;
+  const SECONDS = 7;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stage = document.getElementById('stage');
+  const holder = document.getElementById('slide');
+  const bars = document.getElementById('bars');
+  const pauseButton = document.getElementById('pause');
+  let index = 0, elapsed = 0, last = null, paused = still;
+
+  slides.forEach(() => bars.appendChild(document.createElement('i')).appendChild(document.createElement('b')));
+
+  // Everything from the statements goes in as text, never as HTML.
+  function add(parent, tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return parent.appendChild(element);
+  }
+
+  function countUp(element, { value, prefix, suffix }) {
+    const show = n => { element.textContent = prefix + Math.round(n).toLocaleString('en-US') + suffix; };
+    show(value);
+    if (still || document.hidden) return;
+    const start = performance.now();
+    const step = now => {
+      const progress = Math.min(Math.max((now - start) / 1300, 0), 1);
+      show(value * (1 - Math.pow(1 - progress, 3)));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    show(0);
+    requestAnimationFrame(step);
+    setTimeout(() => show(value), 1600);  // frames stop in a background tab
+  }
+
+  function confetti() {
+    if (still) return;
+    const colours = ['#fff', '#ffd166', '#00e3a5', '#00c2ff', '#ff8fc7'];
+    for (let i = 0; i < 60; i++) {
+      const bit = add(stage, 'i', 'confetti');
+      bit.style.left = Math.random() * 100 + '%';
+      bit.style.background = colours[i % colours.length];
+      bit.style.animationDuration = 2 + Math.random() * 2 + 's';
+      bit.style.animationDelay = Math.random() * 1.2 + 's';
+      bit.addEventListener('animationend', () => bit.remove());
+    }
+  }
+
+  function show(next) {
+    index = Math.min(Math.max(next, 0), slides.length - 1);
+    elapsed = 0;
+    const data = slides[index];
+    stage.className = 'stage ' + data.theme;
+    stage.querySelectorAll('.confetti').forEach(bit => bit.remove());
+    holder.replaceChildren();
+    holder.scrollTop = 0;
+    add(holder, 'div', 'kicker', data.kicker);
+    if (data.title) add(holder, 'h1', data.big ? 'big' : '', data.title);
+    if (data.number) countUp(add(holder, 'div', 'number'), data.number);
+
+    if (data.items) {
+      const list = add(holder, 'ol', 'items');
+      data.items.forEach((item, i) => {
+        const entry = add(list, 'li');
+        entry.style.animationDelay = .25 + i * .15 + 's';
+        const row = add(entry, 'div', 'row');
+        add(row, 'span', '', (i + 1) + '. ' + item.label);
+        add(row, 'span', '', item.value);
+        const fill = add(add(entry, 'div', 'track'), 'div', 'fill');
+        fill.style.width = item.share * 100 + '%';
+        fill.style.animationDelay = .4 + i * .15 + 's';
+      });
+    }
+    if (data.columns) {
+      const chart = add(holder, 'div', 'columns');
+      data.columns.forEach((column, i) => {
+        const box = add(chart, 'div', column.top ? 'top' : '');
+        box.title = column.label + ': ' + column.value;
+        const bar = add(box, 'i');
+        bar.style.height = column.share * 85 + '%';
+        bar.style.animationDelay = .2 + i * .07 + 's';
+        add(box, 'span', '', column.label);
+      });
+    }
+    if (data.stats) {
+      const grid = add(holder, 'div', 'stats');
+      data.stats.forEach(([label, value], i) => {
+        const cell = add(grid, 'div');
+        cell.style.animationDelay = .25 + i * .1 + 's';
+        add(cell, 'small', '', label);
+        add(cell, 'strong', '', value);
+      });
+    }
+    if (data.text) add(holder, 'div', 'text', data.text);
+    if (data.note) add(holder, 'div', 'note', data.note);
+    if (data.save) {
+      const actions = add(holder, 'div', 'actions');
+      add(actions, 'button', '', 'Save picture').onclick = event => { event.stopPropagation(); savePicture(data); };
+      add(actions, 'button', '', 'Play again').onclick = event => {
+        event.stopPropagation(); setPaused(still); show(0);
+      };
+    }
+    [...bars.children].forEach((bar, i) => { bar.firstChild.style.width = i < index ? '100%' : '0'; });
+    if (data.confetti) confetti();
+  }
+
+  function savePicture(data) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080; canvas.height = 1600;
+    const pen = canvas.getContext('2d');
+    const gradient = pen.createLinearGradient(0, 0, 1080, 1600);
+    gradient.addColorStop(0, '#7c5cff'); gradient.addColorStop(1, '#2a1670');
+    pen.fillStyle = gradient; pen.fillRect(0, 0, 1080, 1600);
+    pen.fillStyle = 'rgba(255,255,255,.1)';
+    [[1010, 90, 260], [20, 1500, 220]].forEach(([x, y, r]) => {
+      pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); pen.fill();
+    });
+    const write = (text, y, size, weight, alpha = 1) => {
+      pen.fillStyle = `rgba(255,255,255,${alpha})`;
+      let px = size;
+      do { pen.font = `${weight} ${px}px Inter, system-ui, sans-serif`; px -= 2; }
+      while (pen.measureText(text).width > 920 && px > 20);
+      pen.fillText(text, 80, y);
+    };
+    write(data.kicker.toUpperCase(), 150, 34, 800, .85);
+    write(data.title, 250, 84, 900);
+    data.stats.forEach(([label, value], i) => {
+      write(label.toUpperCase(), 400 + i * 180, 32, 600, .75);
+      write(value, 480 + i * 180, 68, 900);
+    });
+    write(data.text, 1530, 30, 600, .75);
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/png');
+    link.download = data.save;
+    link.click();
+  }
+
+  function setPaused(value) {
+    paused = value;
+    pauseButton.textContent = paused ? 'Play' : 'Pause';
+  }
+
+  // The last slide stays put.
+  function tick(now) {
+    const seconds = last === null ? 0 : Math.min((now - last) / 1000, .1);
+    last = now;
+    if (!paused && index < slides.length - 1) {
+      elapsed += seconds;
+      if (elapsed >= SECONDS) show(index + 1);
+    }
+    const bar = bars.children[index].firstChild;
+    bar.style.width = index === slides.length - 1 ? '100%' : (elapsed / SECONDS) * 100 + '%';
+    requestAnimationFrame(tick);
+  }
+
+  pauseButton.onclick = event => { event.stopPropagation(); setPaused(!paused); };
+  stage.addEventListener('click', event => {
+    const box = stage.getBoundingClientRect();
+    show(index + (event.clientX - box.left < box.width * .3 ? -1 : 1));
+  });
+  stage.addEventListener('keydown', event => {
+    if (event.target.tagName === 'BUTTON' && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.key === 'ArrowRight') show(index + 1);
+    else if (event.key === 'ArrowLeft') show(index - 1);
+    else if (event.key === ' ') setPaused(!paused);
+    else return;
+    event.preventDefault();
+  });
+
+  setPaused(paused);
+  show(0);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

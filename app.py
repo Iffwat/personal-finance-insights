@@ -22,7 +22,7 @@ from ui.i18n import t
 from ui.screens import home, import_page, manage
 from ui.tabs import (
     allocate, budgets, cash_flow, claims, cost_of_living, expenses, goals, income, insights, investments, kwsp, monthly, overview, recurring,
-    review, savings, tax, weekly, zakat,
+    review, savings, tax, weekly, wrapped, zakat,
 )
 from ui.theme import apply_theme, page_header
 
@@ -86,6 +86,7 @@ def _needs_data():
 # Banner section colour and icon for each page.
 HERO = {
     "page_home": ("sec_home", "🏠"),
+    "page_wrapped": ("sec_home", "🎁"),
     "page_overview": ("sec_dashboard", "📊"),
     "page_income": ("sec_dashboard", "💰"),
     "page_expenses": ("sec_dashboard", "🛒"),
@@ -153,6 +154,8 @@ def _simple(title_key, body):
 PAGE_SPECS = [
     # (url key, section, title key, icon, function)
     ("home", "sec_home", "page_home", ":material/home:", _home),
+    ("wrapped", "sec_home", "page_wrapped", ":material/auto_awesome:", _page(
+        "page_wrapped", lambda: wrapped.render(clean_df=clean_df))),
     ("overview", "sec_dashboard", "page_overview", ":material/table_chart:", _page(
         "page_overview", lambda: overview.render(df=view["df"], summary=view["summary"]), True)),
     ("income", "sec_dashboard", "page_income", ":material/payments:", _page(
