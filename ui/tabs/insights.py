@@ -1,6 +1,5 @@
 """Insights tab: unusual spending, month-end forecast and cash runway."""
-import calendar as _cal
-
+import pandas as pd
 import streamlit as st
 
 from analysis.insights import (
@@ -22,19 +21,15 @@ def _report_pdf(data_version, year, month, _clean_df):
 def render(*, clean_df, data_version):
 
     # ── Monthly PDF report ───────────────────────────────────────────────────
-    months = sorted(clean_df["Date"].dropna().dt.to_period("M").unique(), reverse=True)
-    if months:
-        r1, r2 = st.columns([2, 1])
-        chosen = r1.selectbox(
-            "Monthly report", months, format_func=lambda m: f"{_cal.month_name[m.month]} {m.year}",
-            key="report_month",
-        )
-        r2.download_button(
+    latest = clean_df["Date"].max()  # the report is for the latest month
+    if pd.notna(latest):
+        st.download_button(
             "Download PDF report",
-            _report_pdf(data_version, chosen.year, chosen.month, clean_df),
-            file_name=f"finance-report-{chosen.year}-{chosen.month:02d}.pdf",
+            _report_pdf(data_version, latest.year, latest.month, clean_df),
+            file_name=f"finance-report-{latest.year}-{latest.month:02d}.pdf",
             mime="application/pdf",
-            help="Totals, categories vs your average, budgets, recurring payments and unusual spending.",
+            help=f"{latest:%B %Y}: totals, categories vs your average, budgets, recurring "
+                 "payments and unusual spending.",
         )
 
     # ── Month-end forecast ───────────────────────────────────────────────────
