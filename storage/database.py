@@ -578,6 +578,34 @@ def set_setting(key, value):
         )
 
 
+def load_periods():
+    """Life periods as {id, name, start, end}, months written "YYYY-MM".
+
+    Kept as one setting rather than a table, so an older version of the app
+    can still open the database.
+    """
+    try:
+        periods = json.loads(get_setting("life_periods", "[]") or "[]")
+    except ValueError:
+        return []
+    return periods if isinstance(periods, list) else []
+
+
+def save_period(period, period_id=None):
+    """Add {name, start, end}, or replace the period ``period_id``. Returns its id."""
+    periods = load_periods()
+    if period_id is None:
+        period_id = max((p["id"] for p in periods), default=0) + 1
+    periods = [p for p in periods if p["id"] != period_id]
+    periods.append({**period, "id": int(period_id)})
+    set_setting("life_periods", json.dumps(periods))
+    return int(period_id)
+
+
+def delete_period(period_id):
+    set_setting("life_periods", json.dumps([p for p in load_periods() if p["id"] != period_id]))
+
+
 def load_hidden_recurring():
     """Merchants removed from the Recurring page."""
     try:
