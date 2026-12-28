@@ -11,6 +11,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from ui.motion import CSS as MOTION_CSS, apply_motion
+
 # Colours used inside charts. None means "let Streamlit's theme decide".
 THEME = {
     "text": None,
@@ -184,7 +186,8 @@ CSS = """
 
 
 def apply_theme():
-    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(CSS + MOTION_CSS, unsafe_allow_html=True)
+    apply_motion()
     if LOGO.exists():
         st.logo(str(LOGO), size="large")
 
