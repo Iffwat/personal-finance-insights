@@ -53,7 +53,7 @@
   .items .row span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .items .row span:last-child { flex: none; }
   .items .track { height: 9px; border-radius: 9px; margin-top: 6px; background: rgba(255,255,255,.18); }
-  .items .fill { height: 100%; border-radius: 9px; background: #fff; transform-origin: left; }
+  .fill { height: 100%; border-radius: 9px; background: #fff; transform-origin: left; }
 
   .columns { display: flex; align-items: flex-end; gap: 6px; height: 210px; }
   .columns div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
@@ -62,6 +62,13 @@
                background: rgba(255,255,255,.4); transform-origin: bottom; }
   .columns .top i { background: #fff; }
 
+  .chapters { display: flex; flex-direction: column; gap: 10px; }
+  .chapters section { background: rgba(255,255,255,.13); border-radius: 16px; padding: 11px 14px; }
+  .chapters h2 { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+  .chapters small { display: block; font-size: 11px; opacity: .75; }
+  .chapters .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 7px; }
+  .chapters strong { display: block; font-size: 14px; }
+  .chapters .track { height: 6px; border-radius: 6px; margin-top: 8px; background: rgba(255,255,255,.18); }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .stats div { background: rgba(255,255,255,.15); border-radius: 16px; padding: 12px 14px; min-width: 0; }
   .stats small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
@@ -85,6 +92,7 @@
     .fill { animation: grow-x .9s ease-out backwards; }
     .columns i { animation: grow-y .8s cubic-bezier(.2,.8,.3,1.1) backwards; }
     .stats div { animation: pop .5s ease-out backwards; }
+    .chapters section { animation: slide-in .5s ease-out backwards; }
     .s1 { animation: drift 9s ease-in-out infinite; }
     .s2 { animation: drift 7s ease-in-out infinite reverse; }
     .s3 { animation: spin 11s linear infinite; }
@@ -179,6 +187,24 @@
         const fill = add(add(entry, 'div', 'track'), 'div', 'fill');
         fill.style.width = item.share * 100 + '%';
         fill.style.animationDelay = .4 + i * .15 + 's';
+      });
+    }
+    if (data.chapters) {
+      const list = add(holder, 'div', 'chapters');
+      data.chapters.forEach((chapter, i) => {
+        const card = add(list, 'section');
+        card.style.animationDelay = .25 + i * .18 + 's';
+        add(card, 'h2', '', chapter.name);
+        add(card, 'small', '', chapter.when);
+        const figures = add(card, 'div', 'figures');
+        [['In', chapter.income], ['Spent', chapter.spent], ['Kept', chapter.kept]].forEach(([label, value]) => {
+          const figure = add(figures, 'div');
+          add(figure, 'small', '', label + ' / month');
+          add(figure, 'strong', '', value);
+        });
+        const fill = add(add(card, 'div', 'track'), 'div', 'fill');
+        fill.style.width = chapter.share * 100 + '%';
+        fill.style.animationDelay = .45 + i * .18 + 's';
       });
     }
     if (data.columns) {

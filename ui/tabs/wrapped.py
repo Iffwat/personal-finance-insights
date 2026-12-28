@@ -8,11 +8,14 @@ from pathlib import Path
 
 import streamlit as st
 
+from analysis.periods import OTHER_MONTHS, compare
 from analysis.wrapped import review_years, year_review
-from storage.database import load_claims
+from storage.database import load_claims, load_periods
+from ui.tabs.periods import month_range
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "wrapped_story.html"
 HEIGHT = 620
+CHAPTERS_SHOWN = 4
 
 
 def _rm(value):
@@ -35,7 +38,39 @@ def coverage(review):
             f"{months} month{'s' if months != 1 else ''}")
 
 
-def story_slides(review):
+def chapter_slide(chapters):
+    """Compare the year's life periods, or None when none has statements."""
+    chapters = [c for c in chapters if c["with_data"]]
+    named = [c for c in chapters if c["name"] != OTHER_MONTHS]
+    if not named:
+        return None
+    shown = chapters[:CHAPTERS_SHOWN]
+    largest = max(max(c["spent_month"] for c in shown), 1)
+    best = max(chapters, key=lambda c: c["kept_month"])
+    if len(chapters) == 1:
+        title = best["name"]
+    elif best["kept_month"] > 0 and best["name"] == OTHER_MONTHS:
+        title = "You kept the most outside your periods"
+    elif best["kept_month"] > 0:
+        title = f"{best['name']}: you kept the most"
+    else:
+        title = "How your chapters compare"
+    hidden = len(chapters) - len(shown)
+    return {
+        "theme": "midnight", "kicker": "Chapters of your year", "title": title,
+        "chapters": [{
+            "name": c["name"],
+            "when": month_range(c["start"], c["end"]) if c["start"] is not None
+            else f"{c['with_data']} month{'s' if c['with_data'] != 1 else ''}",
+            "income": _rm(c["income_month"]), "spent": _rm(c["spent_month"]),
+            "kept": _rm(c["kept_month"]), "share": max(c["spent_month"], 0) / largest,
+        } for c in shown],
+        "note": "Averages per month with statements. The bar shows spending."
+        + (f" {hidden} more on the Periods page." if hidden else ""),
+    }
+
+
+def story_slides(review, chapters=()):
     """The slides for one year's review, leaving out what there is no data for."""
     year = review["year"]
     slides = [{"theme": "violet", "kicker": "Personal Finance Insights",
@@ -79,6 +114,8 @@ def story_slides(review):
                       "value": _rm(total), "top": period == review["top_month"]}
                      for period, total in review["month_spend"]],
             note=f"{calm.strftime('%B')} was your calmest month." if calm is not None else "")
+    if comparison := chapter_slide(chapters):
+        slides.append(comparison)
     if review["weekday"]:
         quiet = review["quiet_days"]
         add("violet", "Your spending rhythm", title=f"{review['weekday']}s",
@@ -135,6 +172,8 @@ def render(*, clean_df):
     claims = load_claims()
     claimed = claims.loc[claims["status"] != "rejected", "tx_hash"]
     review = year_review(clean_df, year, claimed)
-    st.iframe(story_html(story_slides(review)), height=HEIGHT)
+    chapters = compare(clean_df, load_periods(), claimed, year)
+    st.iframe(story_html(story_slides(review, chapters)), height=HEIGHT)
     st.caption("Tap the right side or press → to go on, the left side or ← to go back. "
-               "Own-account moves, investments and work claims are not counted as spending.")
+               "Own-account moves, investments and work claims are not counted as spending. "
+               "Name stretches of months on the Periods page to compare them here.")

@@ -44,7 +44,7 @@ def seed():
     database.set_claimed([hashes["SALE DEBIT SHELL * KL"], hashes["PLUS TOLL LANE"]], True)
 
 
-PAGES = ["home", "wrapped", "overview", "income", "expenses", "savings", "investments", "kwsp", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals", "allocate",
+PAGES = ["home", "wrapped", "overview", "income", "expenses", "savings", "investments", "kwsp", "cash-flow", "weekly", "monthly", "cost-of-living", "budgets", "goals", "allocate", "periods",
          "insights", "recurring", "tax", "zakat", "claims", "review", "import", "manage"]
 
 
@@ -163,6 +163,29 @@ class AppSmokeTests(unittest.TestCase):
         app.button(key=f"plan_{plan_id}_delete").click().run()
         self.assert_ok(app)
         self.assertEqual(database.load_plans(), [])
+
+    def test_add_change_and_delete_a_period(self):
+        seed()
+        app = goto(self.run_app(), "periods")
+        next(t for t in app.text_input if t.label == "Name").input("Internship")
+        app.selectbox(key="period_new_start").set_value(pd.Period("2026-02", freq="M"))
+        app.selectbox(key="period_new_end").set_value(pd.Period("2026-04", freq="M"))
+        next(b for b in app.button if b.label == "Add period").click().run()
+        self.assert_ok(app)
+        period = database.load_periods()[0]
+        self.assertEqual((period["name"], period["start"], period["end"]),
+                         ("Internship", "2026-02", "2026-04"))
+        self.assertTrue(any("RM 9,000.00" in m.value for m in app.markdown))  # three salaries
+        goto(app, "wrapped")
+        self.assert_ok(app)
+        goto(app, "periods")
+        app.text_input(key=f"period_{period['id']}_name").input("Part time")
+        app.button(key=f"period_{period['id']}_save").click().run()
+        self.assert_ok(app)
+        self.assertEqual(database.load_periods()[0]["name"], "Part time")
+        app.button(key=f"period_{period['id']}_delete").click().run()
+        self.assert_ok(app)
+        self.assertEqual(database.load_periods(), [])
 
     def test_salary_cycle_option(self):
         seed()
